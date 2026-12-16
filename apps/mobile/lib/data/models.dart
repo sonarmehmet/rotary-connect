@@ -128,6 +128,19 @@ class DonationResult {
   bool get pending => !succeeded;
 }
 
+/// Kulüp üyelik durumu (sunucudaki `club_members.status` ile aynı; `none` = hiç talep yok).
+enum MembershipStatus { none, pending, active, suspended, resigned }
+
+class MembershipInfo {
+  const MembershipInfo({this.status = MembershipStatus.none, this.memberNo});
+  final MembershipStatus status;
+  final String? memberNo;
+
+  /// Yeni talep açılabilir: hiç talep yok ya da üyelik sonlanmış.
+  bool get canRequest =>
+      status == MembershipStatus.none || status == MembershipStatus.resigned || status == MembershipStatus.suspended;
+}
+
 class UserProfile {
   const UserProfile({required this.name, required this.email, required this.role});
   final String name;

@@ -38,6 +38,6 @@ class StatusChip extends StatelessWidget {
       StatusTone.success => (const Color(0xFFE6F4EA), const Color(0xFF146C2E)),
       StatusTone.danger => (const Color(0xFFFDE8E8), const Color(0xFF9B1C1C)),
       StatusTone.warning => (const Color(0xFFFFF3E0), const Color(0xFF8A5300)),
-      StatusTone.info => (const Color(0xFFE8EEF8), const Color(0xFF0B2A5B)),
+      StatusTone.info => (const Color(0xFFE8EEF8), const Color(0xFF00246B)),
       StatusTone.neutral => (const Color(0xFFF3F4F6), const Color(0xFF374151)),
     };

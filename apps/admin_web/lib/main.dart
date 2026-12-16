@@ -114,9 +114,42 @@ class AdminApp extends ConsumerWidget {
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(seedColor: navy).copyWith(
           primary: navy,
+          onPrimary: Colors.white,
           secondary: const Color(BrandColors.gold),
+          onSecondary: navy,
+          surface: Colors.white,
+          onSurface: const Color(0xFF0B1B3F),
         ),
-        scaffoldBackgroundColor: Colors.white,
+        // Mobil uygulamayla aynı görsel dil: açık gri zemin, 16 px köşeli beyaz kartlar.
+        scaffoldBackgroundColor: const Color(0xFFF8F9FA),
+        cardTheme: CardThemeData(
+          color: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFFE3E7EF)),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: navy,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: navy,
+            side: const BorderSide(color: navy, width: 1.5),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: Colors.white,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        ),
+        dividerTheme: const DividerThemeData(color: Color(0xFFE3E7EF)),
       ),
     );
   }

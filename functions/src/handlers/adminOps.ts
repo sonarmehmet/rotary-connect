@@ -1,5 +1,5 @@
 import { AuditEntry, buildAuditEntry } from "../audit/audit";
-import { DueAssignment, MemberDoc, approveMembership, assignDues, endMembership } from "../members/members";
+import { DueAssignment, MemberDoc, approveMembership, assignDues, endMembership, requestMembership } from "../members/members";
 import { DomainError } from "../lib/errors";
 import { buildCsv, formatMoney } from "../lib/csv";
 import { Role, requireRole } from "../lib/roles";
@@ -100,6 +100,42 @@ export async function assignRoleHandler(
 }
 
 // ------------------------------------------------------------------ üyelik
+
+/**
+ * Giriş yapmış kullanıcı kendi üyelik talebini açar. Belge kimliği = kullanıcı kimliği, böylece
+ * kişi başına tek kayıt olur ve çift dokunuş yeni kayıt üretmez (ikinci çağrı `already_requested`).
+ * Talep ≠ üyelik: yetki (`club_member` claim) yalnızca yönetici onayıyla gelir.
+ */
+export async function requestMembershipHandler(
+  deps: AdminOpsDeps,
+  auth: CallableAuth | null | undefined,
+  _data: unknown,
+): Promise<{ memberId: string; status: MemberDoc["status"] }> {
+  const ctx = requireAuth(auth);
+  if (ctx.role === "club_member") {
+    throw new DomainError("already-exists", "Zaten kulüp üyesisiniz", "already_member");
+  }
+  const nowMs = deps.nowMs();
+
+  const before = await deps.store.run(async (tx) => {
+    const existing = await tx.getMember(ctx.uid);
+    const doc = requestMembership(existing, ctx.uid, nowMs);
+    await tx.saveMember(ctx.uid, doc);
+    return existing?.status ?? null;
+  });
+
+  await writeAudit(deps, {
+    actorId: ctx.uid,
+    actorRole: ctx.role,
+    action: "membership.request",
+    targetType: "club_member",
+    targetId: ctx.uid,
+    before: before === null ? null : { status: before },
+    after: { status: "pending" },
+    nowMs,
+  });
+  return { memberId: ctx.uid, status: "pending" };
+}
 
 export async function approveMembershipHandler(
   deps: AdminOpsDeps,

@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:rotary_shared/shared.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'app_exception.dart';
 import 'models.dart';
 import 'repository.dart';
 
@@ -31,10 +32,18 @@ class FirebaseAppRepository implements AppRepository {
     return u.uid;
   }
 
+  /// Sunucu hatasını (`code` + `details.reason`) Firebase'siz [AppException]'a çevirir; böylece
+  /// ekranlar "Kontenjan doldu" gibi gerçek nedeni gösterebilir.
   Future<Map<String, Object?>> _call(String name, Map<String, Object?> data) async {
-    final res = await _fn.httpsCallable(name).call<Object?>(data);
-    final d = res.data;
-    return d is Map ? Map<String, Object?>.from(d) : <String, Object?>{};
+    try {
+      final res = await _fn.httpsCallable(name).call<Object?>(data);
+      final d = res.data;
+      return d is Map ? Map<String, Object?>.from(d) : <String, Object?>{};
+    } on FirebaseFunctionsException catch (e) {
+      final details = e.details;
+      final reason = details is Map ? details['reason'] : null;
+      throw AppException(e.code.replaceAll('_', '-'), reason: reason is String ? reason : null, message: e.message);
+    }
   }
 
   static String _key(String kind) => '${kind}_${DateTime.now().microsecondsSinceEpoch}';
@@ -299,5 +308,27 @@ class FirebaseAppRepository implements AppRepository {
     final out = await _call('requestAccountDeletion', {});
     final b = out['blockers'];
     return b is List ? [for (final x in b) x.toString()] : const [];
+  }
+
+  // ------------------------------------------------------------------ üyelik
+
+  @override
+  Future<MembershipInfo> myMembership() async {
+    final s = await _db.collection('club_members').where('userId', isEqualTo: _uid).limit(1).get();
+    if (s.docs.isEmpty) return const MembershipInfo();
+    final d = s.docs.first.data();
+    final status = switch (d['status']) {
+      'pending' => MembershipStatus.pending,
+      'active' => MembershipStatus.active,
+      'suspended' => MembershipStatus.suspended,
+      'resigned' => MembershipStatus.resigned,
+      _ => MembershipStatus.none,
+    };
+    return MembershipInfo(status: status, memberNo: d['memberNo'] as String?);
+  }
+
+  @override
+  Future<void> requestMembership() async {
+    await _call('requestMembership', {});
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rotary_shared/shared.dart';
 
+import 'app_exception.dart';
 import 'models.dart';
 
 /// Uygulamanın veri sınırı. Aşama 4'te Firebase uygulaması bu arayüzü gerçekler;
@@ -31,6 +32,13 @@ abstract class AppRepository {
 
   /// KVKK silme talebi. Dönüş: engeller (boşsa talep alındı).
   Future<List<String>> requestAccountDeletion();
+
+  /// Kullanıcının kendi üyelik durumu (talep yoksa `none`).
+  Future<MembershipInfo> myMembership();
+
+  /// Üyelik talebi açar; yetki yalnızca yönetici onayıyla gelir. Zaten talep varsa [AppException]
+  /// (`already_requested`) fırlatır.
+  Future<void> requestMembership();
 
   Future<List<AppNotification>> notifications();
   Future<void> markNotificationRead(String id);
@@ -139,6 +147,19 @@ class FakeAppRepository implements AppRepository {
 
   @override
   Future<List<String>> requestAccountDeletion() async => const [];
+
+  MembershipInfo _membership = const MembershipInfo();
+
+  @override
+  Future<MembershipInfo> myMembership() async => _membership;
+
+  @override
+  Future<void> requestMembership() async {
+    if (!_membership.canRequest) {
+      throw const AppException('already-exists', reason: 'already_requested');
+    }
+    _membership = const MembershipInfo(status: MembershipStatus.pending);
+  }
 
   @override
   Future<DonationResult> donate(DonationRequest r) async {

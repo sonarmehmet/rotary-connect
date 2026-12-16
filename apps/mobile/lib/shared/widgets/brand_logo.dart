@@ -23,7 +23,7 @@ class BrandLogo extends StatelessWidget {
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: Colors.white,
-          border: Border.all(color: const Color(0xFFC9A24B), width: 2),
+          border: Border.all(color: const Color(0xFFF7A81B), width: 2),
         ),
         alignment: Alignment.center,
         child: Text(
@@ -31,7 +31,7 @@ class BrandLogo extends StatelessWidget {
           style: TextStyle(
             fontSize: size * 0.22,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF0B2A5B),
+            color: const Color(0xFF00246B),
           ),
         ),
       ),

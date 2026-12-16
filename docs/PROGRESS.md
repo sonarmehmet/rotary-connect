@@ -9,7 +9,7 @@
 |---|---|
 | 1 Analiz ve tasarım | ✅ Onaylandı (kullanıcı "Başla" dedi) |
 | 2 Proje iskeleti | ✅ Tamamlandı — Flutter doğrulaması KULLANICI makinesinde bekliyor |
-| 3 UI/UX geliştirmesi | ⏳ B (admin): Dalga 1 ekranları yazıldı, DERLENMEDİ (aşağıya bakın); A (mobil) çalışıyor |
+| 3 UI/UX geliştirmesi | 🟡 Mobil yeniden tasarlandı (2026-12-16, derlenmedi); admin: ekranlar yazıldı, derleme kullanıcı makinesinde bekliyor |
 | 4 Kimlik doğrulama ve backend | 🟡 C: saf iş mantığı hazır (kontenjan, aidat, iade, denetim); Firebase bağlantısı bekliyor |
 | 5 Aidat ve finans | ⬜ |
 | 6 Bağış ve kampanyalar | ⬜ |
@@ -18,6 +18,25 @@
 | 9 Yönetim paneli | ⬜ |
 | 10 Test ve kalite | ⬜ |
 | 11 Teslimat ve yayın | ⬜ |
+
+## Revizyon 2026-12-16 (Claude, kullanıcı talimatıyla; yalnızca `main`)
+
+Yapılanlar (mevcut mimari korundu, hiçbir şey silinip yeniden yazılmadı):
+- **Üyelik talebi uçtan uca:** `requestMembership` callable (`functions/src/handlers/adminOps.ts`, `callables.ts`), denetim kaydı `membership.request`, belge kimliği = kullanıcı kimliği (çift talep yok). Mobil: `MembershipScreen` (`/membership`), profilde üyelik durumu kartı, ana sayfada "Üye Ol" kısayolu. Yönetici onayı mevcut `approveMembership` ile aynı.
+- **Sunucu hata nedenleri kullanıcıya ulaşıyor:** `data/app_exception.dart` (`AppException`, `errorMessageTr`); Firebase katmanı `FirebaseFunctionsException`'ı `code + details.reason` ile çevirir. "Kontenjan doldu", "Kayıt süresi bitti" vb. gösterilir; teknik ayrıntı sızmaz.
+- **Kampanya detay ekranı** (`/campaign/:id`), ana sayfadaki hızlı tutar düğmeleri bağış ekranını önceden doldurur (`/donate?amount=&campaign=`).
+- **Tasarım yenilendi (Rotary kimliği):** `BrandColors` tek kaynak olarak güncellendi (Royal Blue #00246B, Gold #F7A81B); mobil tema ve ortak bileşenler (`shared/widgets/ui_kit.dart`); ana sayfa, bağış, etkinlik (filtre + detay), profil, projeler, haberler, aidat ekranları. Yönetim paneli temasi aynı renk/köşe diline getirildi.
+- Bağış ekranı: aylık düzenli bağış YALNIZCA "yakında" olarak devre dışı gösterilir (sunucuda desteklenmiyor); sahte işlev eklenmedi.
+
+DOĞRULANMADI (bu ortamda Flutter/Dart yok; pub.dev ve Google indirme sunucuları kapalı):
+- Mobil ve admin Flutter kodu derlenmedi/çalıştırılmadı; yeni testler (`apps/mobile/test/app_exception_test.dart`, `membership_test.dart`, `tr_format_test.dart`) koşturulmadı. Kullanıcı makinesinde: `cd packages/shared && dart test`, `cd apps/mobile && flutter analyze && flutter test`, `cd apps/admin_web && flutter analyze && flutter test`.
+- Backend: `tsc` temiz, `vitest` 253 test geçti (5 yeni: üyelik talebi).
+- Firebase emülatörü, Firestore kural testleri ve gerçek ödeme çalıştırılmadı.
+
+Sıradaki işler (bilinçli olarak yapılmadı):
+- Rol modeli: başkan/sekreter/sayman ayrı rol DEĞİL; `content_manager` (içerik/sekreter işleri), `finance_manager` (sayman işleri), `system_admin` (yönetici) kullanılıyor. Ayrı "kulüp başkanı" rolü Dart+TS parite testleriyle birlikte eklenmeli.
+- Bağış makbuzu/teşekkür sertifikası mobil ekranı (`getDonationReceipt` callable hazır), düzenli bağış, FCM anlık bildirim, üyenin kendi bağış geçmişi/rozetleri, üye rehberi.
+- Yönetim panelinde rol bazlı özet panoları (başkan/sayman/sekreter) ve admin ekranlarının görsel ince ayarı.
 
 ## Alınan kararlar
 

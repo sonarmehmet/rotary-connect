@@ -18,6 +18,7 @@ import {
   issueRefundHandler,
   cancelDueHandler,
   periodIdFor,
+  requestMembershipHandler,
 } from "./adminOps";
 import { toCallableError } from "./callableError";
 import { CallableAuth } from "./handlers";
@@ -64,6 +65,51 @@ function adminSetup(roles: Record<string, Role>, members: Record<string, MemberD
   };
   return { deps, audit, claims, docs };
 }
+
+describe("requestMembership", () => {
+  const USER = authAs("u1", "registered_user");
+
+  it("giriş zorunlu; üye zaten üyeyse reddedilir", async () => {
+    const s = adminSetup({ u1: "registered_user" }, {});
+    expect(await failure(requestMembershipHandler(s.deps, null, {}))).toBe("unauthenticated:login_required");
+    expect(await failure(requestMembershipHandler(s.deps, authAs("u2", "club_member"), {}))).toBe("already-exists:already_member");
+    expect(s.docs).toEqual({});
+    expect(s.audit).toHaveLength(0);
+  });
+
+  it("belge kimliği kullanıcı kimliği olur, bekleyen kayıt açılır ve denetim yazılır", async () => {
+    const s = adminSetup({ u1: "registered_user" }, {});
+    const out = await requestMembershipHandler(s.deps, USER, {});
+    expect(out).toEqual({ memberId: "u1", status: "pending" });
+    expect(s.docs["u1"]).toMatchObject({ userId: "u1", status: "pending", memberNo: null, requestedAtMs: NOW, approvedBy: null });
+    expect(s.claims["u1"]).toBe("registered_user"); // talep yetki vermez
+    expect(s.audit).toHaveLength(1);
+    expect(s.audit[0]).toMatchObject({ action: "membership.request", targetId: "u1", before: null, after: { status: "pending" } });
+  });
+
+  it("ikinci talep (çift dokunuş) mükerrer kayıt üretmez", async () => {
+    const s = adminSetup({ u1: "registered_user" }, {});
+    await requestMembershipHandler(s.deps, USER, {});
+    expect(await failure(requestMembershipHandler(s.deps, USER, {}))).toBe("already-exists:already_requested");
+    expect(Object.keys(s.docs)).toEqual(["u1"]);
+    expect(s.audit).toHaveLength(1);
+  });
+
+  it("istifa eden veya askıya alınan kullanıcı yeniden talep edebilir", async () => {
+    const s = adminSetup({ u1: "registered_user" }, { u1: memberDoc("u1", "resigned", "7") });
+    await requestMembershipHandler(s.deps, USER, {});
+    expect(s.docs["u1"]).toMatchObject({ status: "pending", memberNo: null });
+    expect(s.audit[0]).toMatchObject({ before: { status: "resigned" } });
+  });
+
+  it("talep sonrası yönetici onayı üyeliği başlatır (uçtan uca)", async () => {
+    const s = adminSetup({ admin1: "system_admin", u1: "registered_user" }, {});
+    await requestMembershipHandler(s.deps, USER, {});
+    const approved = await approveMembershipHandler(s.deps, ADMIN, { memberId: "u1", memberNo: "101" });
+    expect(approved).toMatchObject({ memberId: "u1", memberNo: "101", role: "club_member" });
+    expect(s.claims["u1"]).toBe("club_member");
+  });
+});
 
 describe("assignRole", () => {
   const base = () =>

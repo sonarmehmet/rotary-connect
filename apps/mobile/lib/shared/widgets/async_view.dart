@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../data/app_exception.dart';
 
-/// Yükleniyor / hata / boş / veri durumlarını tek yerde yönetir.
+/// Yükleniyor / hata / boş / veri durumlarını tek yerde yönetir. Hata metni sunucu nedenine göre
+/// Türkçe gösterilir (bkz. [errorMessageTr]).
 class AsyncView<T> extends StatelessWidget {
   const AsyncView({
     super.key,
@@ -26,7 +28,7 @@ class AsyncView<T> extends StatelessWidget {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) => _Message(
         icon: Icons.error_outline,
-        text: 'Bir sorun oluştu. Lütfen tekrar deneyin.',
+        text: errorMessageTr(e),
         action: onRetry == null ? null : TextButton(onPressed: onRetry, child: const Text('Yeniden dene')),
       ),
       data: (d) => (isEmpty?.call(d) ?? (d is Iterable && d.isEmpty))
@@ -47,9 +49,14 @@ class _Message extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(Gaps.lg),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Icon(icon, size: 40),
-            const SizedBox(height: Gaps.sm),
-            Text(text, textAlign: TextAlign.center),
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(color: AppTheme.navy.withValues(alpha: 0.08), shape: BoxShape.circle),
+              child: Icon(icon, size: 30, color: AppTheme.navy),
+            ),
+            const SizedBox(height: Gaps.md),
+            Text(text, textAlign: TextAlign.center, style: const TextStyle(color: AppTheme.muted)),
             if (action != null) action!,
           ]),
         ),

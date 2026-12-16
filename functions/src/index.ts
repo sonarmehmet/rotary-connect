@@ -47,6 +47,7 @@ export { applyCollected, applyFailed, applyEffects } from "./payments/effects";
 export type { EffectsDeps, EffectsTx, EffectsTxRunner, RefundRequestSink } from "./payments/effects";
 export {
   assignRoleHandler,
+  requestMembershipHandler,
   approveMembershipHandler,
   endMembershipHandler,
   assignDuesHandler,

@@ -6,7 +6,9 @@ import 'package:rotary_shared/shared.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
+import '../../features/donations/presentation/campaign_screen.dart';
 import '../../features/donations/presentation/donate_screen.dart';
+import '../../features/membership/presentation/membership_screen.dart';
 import '../../features/dues/presentation/dues_screen.dart';
 import '../../features/events/presentation/events_screen.dart';
 import '../../features/news/presentation/news_screen.dart';
@@ -31,6 +33,9 @@ abstract final class Routes {
   static const notificationSettings = '/notification-settings';
   static const login = '/login';
   static const register = '/register';
+  static const membership = '/membership';
+  static const campaign = '/campaign/:id';
+  static String campaignPath(String id) => '/campaign/${Uri.encodeComponent(id)}';
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -47,7 +52,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if ((loc == Routes.notifications || loc == Routes.notificationSettings) && !role.can(Permission.viewOwnProfile)) {
         return Routes.login;
       }
-      if (loc == Routes.profile && !role.can(Permission.viewOwnProfile)) {
+      if ((loc == Routes.profile || loc == Routes.membership) && !role.can(Permission.viewOwnProfile)) {
         return Routes.login;
       }
       return null;
@@ -59,7 +64,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: Routes.home, builder: (_, __) => const HomeScreen()),
           GoRoute(
             path: Routes.donate,
-            builder: (_, __) => const DonateScreen(),
+            builder: (_, state) => DonateScreen(
+              initialAmount: state.uri.queryParameters['amount'],
+              initialCampaignId: state.uri.queryParameters['campaign'],
+            ),
           ),
           GoRoute(
             path: Routes.events,
@@ -78,6 +86,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.news,
         builder: (_, __) => const NewsScreen(),
+      ),
+      GoRoute(
+        path: Routes.campaign,
+        builder: (_, state) => CampaignScreen(campaignId: state.pathParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: Routes.membership,
+        builder: (_, __) => const MembershipScreen(),
       ),
       GoRoute(path: Routes.notificationSettings, builder: (_, __) => const NotificationSettingsScreen()),
       GoRoute(path: Routes.notifications, builder: (_, __) => const NotificationsScreen()),
@@ -102,12 +118,12 @@ class _MainShell extends StatelessWidget {
 
   final Widget child;
 
-  static const _tabs = <({String path, String label, IconData icon})>[
-    (path: Routes.home, label: 'Ana Sayfa', icon: Icons.home_outlined),
-    (path: Routes.donate, label: 'Bağış', icon: Icons.volunteer_activism_outlined),
-    (path: Routes.events, label: 'Etkinlikler', icon: Icons.event_outlined),
-    (path: Routes.projects, label: 'Projeler', icon: Icons.groups_outlined),
-    (path: Routes.profile, label: 'Profil', icon: Icons.person_outline),
+  static const _tabs = <({String path, String label, IconData icon, IconData selectedIcon})>[
+    (path: Routes.home, label: 'Ana Sayfa', icon: Icons.home_outlined, selectedIcon: Icons.home),
+    (path: Routes.donate, label: 'Bağış', icon: Icons.volunteer_activism_outlined, selectedIcon: Icons.volunteer_activism),
+    (path: Routes.events, label: 'Etkinlikler', icon: Icons.event_outlined, selectedIcon: Icons.event),
+    (path: Routes.projects, label: 'Projeler', icon: Icons.groups_outlined, selectedIcon: Icons.groups),
+    (path: Routes.profile, label: 'Profil', icon: Icons.person_outline, selectedIcon: Icons.person),
   ];
 
   @override
@@ -123,7 +139,7 @@ class _MainShell extends StatelessWidget {
         onDestinationSelected: (i) => context.go(_tabs[i].path),
         destinations: [
           for (final t in _tabs)
-            NavigationDestination(icon: Icon(t.icon), label: t.label),
+            NavigationDestination(icon: Icon(t.icon), selectedIcon: Icon(t.selectedIcon), label: t.label),
         ],
       ),
     );

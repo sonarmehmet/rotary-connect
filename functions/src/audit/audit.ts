@@ -3,6 +3,7 @@ export type AuditAction =
   | "payment.manual_record"
   | "refund.issue"
   | "role.assign"
+  | "membership.request"
   | "membership.approve"
   | "membership.end"
   | "due.create"

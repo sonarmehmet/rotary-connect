@@ -4,7 +4,7 @@ import { FirestoreAdminTxRunner, FirestoreAuditSink, FirestoreDuesTxRunner, Fire
 import { AdminSdkAuthRoles, AdminSdkFirestore, timestampClock } from "./adapters/sdk";
 import {
   approveMembershipHandler, assignDuesHandler, cancelDueHandler, assignRoleHandler, endMembershipHandler,
-  exportReportHandler, issueRefundHandler,
+  exportReportHandler, issueRefundHandler, requestMembershipHandler,
 } from "./handlers/adminOps";
 import { CallableAuth } from "./handlers/handlers";
 import { SECRETS, isLive, iyzico } from "./firebase/payConfig";
@@ -66,6 +66,7 @@ function wrap<T>(run: (auth: CallableAuth | null, data: unknown) => Promise<T>, 
 }
 
 export const assignRole = wrap((a, d) => assignRoleHandler(deps().admin, a, d));
+export const requestMembership = wrap((a, d) => requestMembershipHandler(deps().admin, a, d));
 export const approveMembership = wrap((a, d) => approveMembershipHandler(deps().admin, a, d));
 export const endMembership = wrap((a, d) => endMembershipHandler(deps().admin, a, d));
 export const assignDues = wrap((a, d) => assignDuesHandler(deps().dues, a, d));
