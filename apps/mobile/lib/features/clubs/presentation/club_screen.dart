@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../data/app_exception.dart';
 import '../../../data/models.dart';
 import '../../../data/providers.dart';
+import '../../../data/repository.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/ui_kit.dart';
 

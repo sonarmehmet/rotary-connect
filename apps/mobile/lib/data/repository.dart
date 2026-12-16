@@ -160,7 +160,6 @@ class FakeAppRepository implements AppRepository {
   @override
   Future<MembershipInfo> myMembership() async => _membership;
 
-  @override
   final List<MyDonation> _donations = [];
 
   @override
