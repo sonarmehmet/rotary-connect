@@ -33,6 +33,8 @@ DOĞRULANMADI (bu ortamda Flutter/Dart yok; pub.dev ve Google indirme sunucular�
 - Backend: `tsc` temiz, `vitest` 253 test geçti (5 yeni: üyelik talebi).
 - Firebase emülatörü, Firestore kural testleri ve gerçek ödeme çalıştırılmadı.
 
+Çok kulüplü yapı: tasarım ve Faz 1 temeli hazır (`docs/MULTI_CLUB.md`); kapsam (clubId) Faz 2'de.
+
 Sıradaki işler (bilinçli olarak yapılmadı):
 - Rol modeli: başkan/sekreter/sayman ayrı rol DEĞİL; `content_manager` (içerik/sekreter işleri), `finance_manager` (sayman işleri), `system_admin` (yönetici) kullanılıyor. Ayrı "kulüp başkanı" rolü Dart+TS parite testleriyle birlikte eklenmeli.
 - Bağış makbuzu/teşekkür sertifikası mobil ekranı (`getDonationReceipt` callable hazır), düzenli bağış, FCM anlık bildirim, üyenin kendi bağış geçmişi/rozetleri, üye rehberi.
