@@ -45,6 +45,12 @@ class ProfileScreen extends ConsumerWidget {
                     const Divider(height: 1),
                   ],
                   _MenuTile(
+                    icon: Icons.volunteer_activism_outlined,
+                    title: 'Bağışlarım',
+                    onTap: () => context.go(Routes.myDonations),
+                  ),
+                  const Divider(height: 1),
+                  _MenuTile(
                     icon: Icons.notifications_outlined,
                     title: 'Bildirimlerim',
                     onTap: () => context.go(Routes.notifications),

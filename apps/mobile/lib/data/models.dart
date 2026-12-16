@@ -195,3 +195,23 @@ class ClubInfo {
   String get title => '$name Rotary Kulübü';
   String get subtitle => '$districtNo. Bölge · $city';
 }
+
+/// Kullanıcının kendi bağış geçmişi satırı.
+class MyDonation {
+  const MyDonation({
+    required this.id,
+    required this.amount,
+    required this.createdAt,
+    required this.succeeded,
+    this.campaignTitle,
+    this.receiptNo,
+    this.simulated = false,
+  });
+  final String id;
+  final Money amount;
+  final DateTime createdAt;
+  final bool succeeded;
+  final String? campaignTitle;
+  final String? receiptNo;
+  final bool simulated;
+}

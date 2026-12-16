@@ -41,6 +41,7 @@ abstract class AppRepository {
   Future<void> requestMembership();
 
   /// Çok kulüplü yapı: tüm kulüpler, benim kulübüm (yoksa null), kulüp aç ve kulübe katıl.
+  Future<List<MyDonation>> myDonations();
   Future<List<ClubInfo>> clubs();
   Future<ClubInfo?> myClub();
   Future<ClubInfo> createClub({required String districtNo, required String city, required String name});
@@ -160,6 +161,11 @@ class FakeAppRepository implements AppRepository {
   Future<MembershipInfo> myMembership() async => _membership;
 
   @override
+  final List<MyDonation> _donations = [];
+
+  @override
+  Future<List<MyDonation>> myDonations() async => List.unmodifiable(_donations.reversed);
+
   final List<ClubInfo> _clubs = [
     const ClubInfo(id: '2430-gaziantep-alleben', districtNo: '2430', city: 'Gaziantep', name: 'Alleben'),
     const ClubInfo(id: '2430-gaziantep-kavaklik', districtNo: '2430', city: 'Gaziantep', name: 'Kavaklık'),
@@ -203,6 +209,15 @@ class FakeAppRepository implements AppRepository {
     final prev = _byKey[r.clientKey];
     if (prev != null) return prev; // idempotent: aynı anahtar aynı ödemeyi döndürür
     final res = DonationResult(paymentId: 'sim_${_byKey.length + 1}', simulated: true, succeeded: true);
+    _donations.add(MyDonation(
+      id: res.paymentId,
+      amount: r.amount,
+      createdAt: DateTime.now(),
+      succeeded: true,
+      campaignTitle: r.campaignId,
+      receiptNo: res.paymentId,
+      simulated: true,
+    ));
     _byKey[r.clientKey] = res;
     return res;
   }

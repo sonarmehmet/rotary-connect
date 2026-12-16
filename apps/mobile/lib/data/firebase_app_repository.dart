@@ -412,4 +412,22 @@ class FirebaseAppRepository implements AppRepository {
     final club = await _db.collection('clubs').doc(clubId).get();
     return _clubFrom(club.id, club.data() ?? {});
   }
+
+  @override
+  Future<List<MyDonation>> myDonations() async {
+    final s = await _db.collection('donations').where('userId', isEqualTo: _uid).limit(100).get();
+    final list = [
+      for (final d in s.docs)
+        MyDonation(
+          id: d.id,
+          amount: Money(((d.data()['amountMinor'] as num?) ?? 0).toInt()),
+          createdAt: _date(d.data()['createdAt']),
+          succeeded: d.data()['status'] == 'succeeded',
+          receiptNo: d.data()['receiptNo'] as String?,
+          simulated: d.data()['simulated'] == true,
+        ),
+    ];
+    list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return list;
+  }
 }

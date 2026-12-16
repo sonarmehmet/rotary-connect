@@ -20,6 +20,7 @@
 - **Üyelik:** Profil → Üyelik → "Üyelik talebi gönder"; yönetici onaylayınca yetkiler gelir
   ("Yetkilerimi yenile" ile hızlandırın).
 - **Aidat:** Üyeler için dönem listesi, durum etiketleri ve "Öde".
+- **Bağışlarım:** Profil → Bağışlarım: toplam bağış tutarı, geçmiş bağışlar; başarılı olana dokununca makbuz açılır.
 - **Profil:** Bildirim ayarları, KVKK silme talebi, çıkış.
 
 ## Web yönetim paneli
