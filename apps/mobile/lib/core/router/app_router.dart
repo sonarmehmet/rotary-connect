@@ -6,6 +6,7 @@ import 'package:rotary_shared/shared.dart';
 import '../../features/home/presentation/home_screen.dart';
 import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
+import '../../features/clubs/presentation/club_screen.dart';
 import '../../features/donations/presentation/campaign_screen.dart';
 import '../../features/donations/presentation/donate_screen.dart';
 import '../../features/donations/presentation/receipt_screen.dart';
@@ -36,6 +37,7 @@ abstract final class Routes {
   static const register = '/register';
   static const membership = '/membership';
   static const receipt = '/receipt';
+  static const club = '/club';
   static const campaign = '/campaign/:id';
   static String campaignPath(String id) => '/campaign/${Uri.encodeComponent(id)}';
 }
@@ -54,7 +56,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       if ((loc == Routes.notifications || loc == Routes.notificationSettings) && !role.can(Permission.viewOwnProfile)) {
         return Routes.login;
       }
-      if ((loc == Routes.profile || loc == Routes.membership) && !role.can(Permission.viewOwnProfile)) {
+      if ((loc == Routes.profile || loc == Routes.membership || loc == Routes.club) && !role.can(Permission.viewOwnProfile)) {
         return Routes.login;
       }
       return null;
@@ -98,6 +100,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         redirect: (_, state) => state.extra is ReceiptData ? null : Routes.donate,
         builder: (_, state) => ReceiptScreen(data: state.extra! as ReceiptData),
       ),
+      GoRoute(path: Routes.club, builder: (_, __) => const ClubScreen()),
       GoRoute(
         path: Routes.membership,
         builder: (_, __) => const MembershipScreen(),

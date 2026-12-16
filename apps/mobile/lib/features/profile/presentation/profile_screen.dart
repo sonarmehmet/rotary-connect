@@ -30,6 +30,7 @@ class ProfileScreen extends ConsumerWidget {
               const _Visitor()
             else ...[
               _Header(user: user, role: role),
+              const _ClubTile(),
               const _MembershipTile(),
               const SectionHeader(title: 'Hesabım'),
               AppCard(
@@ -165,6 +166,30 @@ class _Header extends StatelessWidget {
 }
 
 /// Üyelik durumu kısayolu: üye değilse başvuru çağrısı, bekliyorsa durum, aktifse üye numarası.
+class _ClubTile extends ConsumerWidget {
+  const _ClubTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final club = ref.watch(myClubProvider).valueOrNull;
+    return AppCard(
+      onTap: () => context.go(Routes.club),
+      child: Row(children: [
+        const IconDisc(Icons.groups_outlined, size: 44, color: AppTheme.navy),
+        const SizedBox(width: Gaps.md),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(club?.title ?? 'Kulübünüzü seçin', style: Theme.of(context).textTheme.titleMedium),
+            Text(club?.subtitle ?? 'Mevcut bir kulübe katılın veya yenisini açın',
+                style: const TextStyle(color: AppTheme.muted, fontSize: 13)),
+          ]),
+        ),
+        const Icon(Icons.chevron_right, color: AppTheme.muted),
+      ]),
+    );
+  }
+}
+
 class _MembershipTile extends ConsumerWidget {
   const _MembershipTile();
 

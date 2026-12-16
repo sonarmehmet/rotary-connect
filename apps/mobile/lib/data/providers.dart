@@ -12,6 +12,8 @@ final newsProvider = FutureProvider<List<NewsItem>>((ref) => ref.watch(repositor
 final notificationsProvider = FutureProvider<List<AppNotification>>((ref) => ref.watch(repositoryProvider).notifications());
 final notificationPrefsProvider = FutureProvider<NotificationPrefs>((ref) => ref.watch(repositoryProvider).notificationPrefs());
 final membershipProvider = FutureProvider<MembershipInfo>((ref) => ref.watch(repositoryProvider).myMembership());
+final clubsProvider = FutureProvider<List<ClubInfo>>((ref) => ref.watch(repositoryProvider).clubs());
+final myClubProvider = FutureProvider<ClubInfo?>((ref) => ref.watch(repositoryProvider).myClub());
 final duesProvider = FutureProvider<List<DueItem>>((ref) => ref.watch(repositoryProvider).myDues());
 
 /// Oturumdaki kullanıcı; null = ziyaretçi. Rol, yönlendirme için [currentRoleProvider]'a yansıtılır.

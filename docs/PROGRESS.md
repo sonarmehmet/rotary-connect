@@ -157,3 +157,7 @@ Yazıldı (`apps/admin_web/lib`): `core/` (biçim/İstanbul saati, Türkçe aram
 - Eklendi: dişli/çark benzeri özgün amblem (resmî Rotary logosu değildir), bağış makbuzu ekranı (`/receipt`), admin etkinlik formu bölümlendirildi, `docs/KURULUM.md`, `docs/KULLANIM.md`.
 - DOĞRULANMADI: Flutter kodu burada derlenemedi (analyze/test çalışmadı).
 - Kalan: çok kulüplü Faz 2–4, ayrı başkan rolü, düzenli bağış, FCM, üye rehberi.
+
+## Revizyon 2026-12-16 (3. tur)
+- Eklendi: kulüp seç/aç/katıl (backend + mobil), Firestore `clubs` kuralı, `clubId` istemci yazımına kapalı. Backend: 265 test, tip kontrolü temiz. Flutter DOĞRULANMADI.
+- Hâlâ yok: kulüp bazlı veri ayrımı, ayrı başkan rolü, düzenli bağış, FCM, üye rehberi.

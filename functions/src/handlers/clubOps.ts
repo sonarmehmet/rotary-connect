@@ -65,3 +65,57 @@ export async function createClubHandler(
   );
   return { clubId: club.id };
 }
+
+/** Kulüp listesi okuyucusu (herkese açık bilgi: bölge, il, ad). */
+export interface ClubReader {
+  listClubs(limit: number): Promise<readonly ClubDoc[]>;
+}
+
+export interface ClubSummary {
+  readonly clubId: string;
+  readonly districtNo: string;
+  readonly city: string;
+  readonly name: string;
+}
+
+/** Kulüp listesi; giriş gerekmez (ilk açılışta kulüp seçmek için). */
+export async function listClubsHandler(deps: { readonly reader: ClubReader }): Promise<{ clubs: ClubSummary[] }> {
+  const rows = await deps.reader.listClubs(200);
+  return {
+    clubs: rows.map((c) => ({ clubId: c.id, districtNo: c.districtNo, city: c.city, name: c.name })),
+  };
+}
+
+/** Mevcut bir kulübe katılır (kullanıcı tek kulübe bağlıdır). Yetki vermez; üyelik talebi ayrıdır. */
+export async function joinClubHandler(
+  deps: ClubOpsDeps,
+  auth: CallableAuth | null | undefined,
+  data: unknown,
+): Promise<{ clubId: string }> {
+  const ctx = requireAuth(auth);
+  const o = asObject(data, "data");
+  const clubId = asString(o["clubId"], "clubId", { min: 3, max: 120 });
+  await deps.store.run(async (tx) => {
+    if ((await tx.getClub(clubId)) === null) {
+      throw new DomainError("not-found", "Kulüp bulunamadı", "club_not_found");
+    }
+    const current = await tx.clubIdOfUser(ctx.uid);
+    if (current !== null && current !== clubId) {
+      throw new DomainError("failed-precondition", "Zaten başka bir kulübe bağlısınız", "already_in_club");
+    }
+    await tx.setUserClub(ctx.uid, clubId);
+  });
+  await deps.audit.write(
+    buildAuditEntry({
+      actorId: ctx.uid,
+      actorRole: ctx.role,
+      action: "club.join",
+      targetType: "club",
+      targetId: clubId,
+      before: null,
+      after: { clubId },
+      nowMs: deps.nowMs(),
+    }),
+  );
+  return { clubId };
+}

@@ -20,6 +20,12 @@ class AppException implements Exception {
 
 /// Sunucunun `reason` değerlerinin Türkçe karşılıkları (mobilde karşılaşılabilenler).
 const Map<String, String> reasonMessagesTr = {
+  'club_exists': 'Bu kulüp zaten kayıtlı.',
+  'club_not_found': 'Kulüp bulunamadı.',
+  'already_in_club': 'Zaten bir kulübe bağlısınız.',
+  'invalid_district': 'Bölge numarası 3-4 haneli olmalı (ör. 2430).',
+  'invalid_city': 'Geçerli bir il girin.',
+  'invalid_name': 'Geçerli bir kulüp adı girin.',
   'sold_out': 'Kontenjan doldu.',
   'deadline_passed': 'Kayıt süresi bitti.',
   'event_not_open': 'Bu etkinlik şu an kayda açık değil.',

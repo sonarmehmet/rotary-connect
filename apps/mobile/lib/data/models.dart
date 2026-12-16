@@ -183,3 +183,15 @@ class NotificationPrefs {
         announcements: announcements ?? this.announcements,
       );
 }
+
+/// Rotary kulübü (bölge + il + ad). Kimlik `{bölge}-{il}-{kulüp}` biçimindedir.
+class ClubInfo {
+  const ClubInfo({required this.id, required this.districtNo, required this.city, required this.name});
+  final String id;
+  final String districtNo;
+  final String city;
+  final String name;
+
+  String get title => '$name Rotary Kulübü';
+  String get subtitle => '$districtNo. Bölge · $city';
+}

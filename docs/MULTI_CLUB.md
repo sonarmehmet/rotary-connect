@@ -26,6 +26,12 @@ herhangi bir callable'a bağlı değildir.
 3. **Faz 3:** Mobil ilk açılış akışı (splash → kayıt/giriş → kulüp seç veya oluştur), kulüp bağlamı tüm sorgularda; admin panelde kulüp başlığı.
 4. **Faz 4:** Geçiş betiği (eski veri → varsayılan kulüp), süper yönetici paneli (kulüp listesi, askıya alma).
 
+## Durum (2026-12-16, 3. tur)
+
+- **Yapıldı:** `createClub`, `joinClub`, `listClubs` callable'ları (Firestore adaptörü: `FirestoreClubTxRunner`/`FirestoreClubReader`), `clubs` koleksiyonu kuralı (herkes okur, yazma yok), `users.clubId` istemciden yazılamaz, mobil "Kulübüm" ekranı (seç / yeni aç), 265 backend testi geçti.
+- **YAPILMADI (bilinçli):** verinin kulübe göre ayrılması. Kampanya/etkinlik/aidat/ödeme belgelerinde hâlâ `clubId` yok; roller global. Bu yüzden kulüp sahibi yönetici yetkisi ALMAZ. Emülatör olmadan kural/handler değişikliği güvenli doğrulanamaz.
+- **Sıradaki:** her handler ve kural `clubId` denetimi, sahibe kulüp kapsamlı rol, kulüp başlığı admin panelde, eski veri geçişi.
+
 ## Karar notları (varsayılan, değiştirilebilir)
 
 - Kulüp açmak ücretsiz ve onaysızdır; kötüye kullanım için süper yönetici kulübü askıya alabilir (Faz 4).

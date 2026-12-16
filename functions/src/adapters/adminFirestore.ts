@@ -7,6 +7,8 @@ import {
 import { Role } from "../lib/roles";
 import { RefundSweepRow, RefundSweepSource } from "../payments/refundEffects";
 import { DueAssignment, MemberDoc } from "../members/members";
+import { ClubDoc } from "../clubs/clubs";
+import { ClubReader, ClubTx, ClubTxRunner } from "../handlers/clubOps";
 import { Clock, FsDb, FsQuery, FsSnap, FsTx } from "./fsTypes";
 import { buildPaymentTx, encode, payFrom } from "./firestoreStores";
 
@@ -307,6 +309,69 @@ export class FirestoreRefundSweepSource implements RefundSweepSource {
         });
       }
       return out;
+    });
+  }
+}
+
+const CLUBS = "clubs";
+
+/** Kulüp oluşturma/katılma transaction'ı. Kullanıcı belgesi yoksa oluşturulur (yalnızca `clubId`). */
+export class FirestoreClubTxRunner implements ClubTxRunner {
+  constructor(private readonly db: FsDb, private readonly clock: Clock) {}
+
+  run<T>(fn: (tx: ClubTx) => Promise<T>): Promise<T> {
+    const { db, clock } = this;
+    return db.runTransaction(async (fs: FsTx) => {
+      const clubs = db.collection(CLUBS);
+      const users = db.collection("users");
+      const tx: ClubTx = {
+        async getClub(id) {
+          const s = await fs.getDoc(clubs.doc(id));
+          return s.exists ? clubFrom(s, clock) : null;
+        },
+        async clubIdOfUser(userId) {
+          const s = await fs.getDoc(users.doc(userId));
+          const v = s.exists ? (s.data() ?? {})["clubId"] : undefined;
+          return typeof v === "string" && v.length > 0 ? v : null;
+        },
+        async saveClub(doc) {
+          fs.set(clubs.doc(doc.id), {
+            districtNo: doc.districtNo, city: doc.city, name: doc.name, ownerId: doc.ownerId,
+            createdAt: clock.fromMs(doc.createdAtMs), status: doc.status,
+          });
+        },
+        async setUserClub(userId, clubId) {
+          const ref = users.doc(userId);
+          if ((await fs.getDoc(ref)).exists) fs.update(ref, { clubId });
+          else fs.set(ref, { clubId });
+        },
+      };
+      return fn(tx);
+    });
+  }
+}
+
+function clubFrom(s: FsSnap, clock: Clock): ClubDoc {
+  const d = s.data() ?? {};
+  return {
+    id: s.id,
+    districtNo: String(d["districtNo"]),
+    city: String(d["city"]),
+    name: String(d["name"]),
+    ownerId: String(d["ownerId"]),
+    createdAtMs: clock.toMs(d["createdAt"]),
+    status: "active",
+  };
+}
+
+export class FirestoreClubReader implements ClubReader {
+  constructor(private readonly db: FsDb, private readonly clock: Clock) {}
+
+  async listClubs(limit: number): Promise<readonly ClubDoc[]> {
+    const { db, clock } = this;
+    return db.runTransaction(async (fs: FsTx) => {
+      const snaps = await fs.getQuery(db.collection(CLUBS).limit(limit));
+      return snaps.map((s) => clubFrom(s, clock));
     });
   }
 }

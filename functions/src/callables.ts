@@ -1,11 +1,12 @@
 import { HttpsError, onCall } from "firebase-functions/v2/https";
 import { initializeApp, getApps } from "firebase-admin/app";
-import { FirestoreAdminTxRunner, FirestoreAuditSink, FirestoreDuesTxRunner, FirestoreExportReader, FirestoreRefundTxRunner } from "./adapters/adminFirestore";
+import { FirestoreClubReader, FirestoreClubTxRunner, FirestoreAdminTxRunner, FirestoreAuditSink, FirestoreDuesTxRunner, FirestoreExportReader, FirestoreRefundTxRunner } from "./adapters/adminFirestore";
 import { AdminSdkAuthRoles, AdminSdkFirestore, timestampClock } from "./adapters/sdk";
 import {
   approveMembershipHandler, assignDuesHandler, cancelDueHandler, assignRoleHandler, endMembershipHandler,
   exportReportHandler, issueRefundHandler, requestMembershipHandler,
 } from "./handlers/adminOps";
+import { createClubHandler, joinClubHandler, listClubsHandler } from "./handlers/clubOps";
 import { CallableAuth } from "./handlers/handlers";
 import { SECRETS, isLive, iyzico } from "./firebase/payConfig";
 import { FirestoreEffectsTxRunner } from "./adapters/firestoreEffects";
@@ -45,6 +46,8 @@ function build() {
         await applyRefundEffects(refundEffects, p, refundId, amount, full);
       },
     },
+    clubs: { store: new FirestoreClubTxRunner(db, timestampClock), audit, nowMs },
+    clubReader: { reader: new FirestoreClubReader(db, timestampClock) },
     cancel: { runner: refundEffects.runner, audit, nowMs },
     exports: { reader: new FirestoreExportReader(db, timestampClock), audit, nowMs },
   };
@@ -65,6 +68,9 @@ function wrap<T>(run: (auth: CallableAuth | null, data: unknown) => Promise<T>, 
   });
 }
 
+export const createClub = wrap((a, d) => createClubHandler(deps().clubs, a, d));
+export const joinClub = wrap((a, d) => joinClubHandler(deps().clubs, a, d));
+export const listClubs = wrap(() => listClubsHandler(deps().clubReader));
 export const assignRole = wrap((a, d) => assignRoleHandler(deps().admin, a, d));
 export const requestMembership = wrap((a, d) => requestMembershipHandler(deps().admin, a, d));
 export const approveMembership = wrap((a, d) => approveMembershipHandler(deps().admin, a, d));

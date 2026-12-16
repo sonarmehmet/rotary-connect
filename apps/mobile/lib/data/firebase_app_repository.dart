@@ -331,4 +331,41 @@ class FirebaseAppRepository implements AppRepository {
   Future<void> requestMembership() async {
     await _call('requestMembership', {});
   }
+
+  ClubInfo _clubFrom(String id, Map<String, dynamic> d) => ClubInfo(
+        id: id,
+        districtNo: '${d['districtNo']}',
+        city: '${d['city']}',
+        name: '${d['name']}',
+      );
+
+  @override
+  Future<List<ClubInfo>> clubs() async {
+    final s = await _db.collection('clubs').limit(200).get();
+    return [for (final d in s.docs) _clubFrom(d.id, d.data())];
+  }
+
+  @override
+  Future<ClubInfo?> myClub() async {
+    final u = await _db.collection('users').doc(_uid).get();
+    final clubId = u.data()?['clubId'];
+    if (clubId is! String || clubId.isEmpty) return null;
+    final c = await _db.collection('clubs').doc(clubId).get();
+    final data = c.data();
+    return data == null ? null : _clubFrom(c.id, data);
+  }
+
+  @override
+  Future<ClubInfo> createClub({required String districtNo, required String city, required String name}) async {
+    final out = await _call('createClub', {'districtNo': districtNo, 'city': city, 'name': name});
+    final club = await _db.collection('clubs').doc(out['clubId'] as String).get();
+    return _clubFrom(club.id, club.data() ?? {});
+  }
+
+  @override
+  Future<ClubInfo> joinClub(String clubId) async {
+    await _call('joinClub', {'clubId': clubId});
+    final club = await _db.collection('clubs').doc(clubId).get();
+    return _clubFrom(club.id, club.data() ?? {});
+  }
 }

@@ -40,6 +40,12 @@ abstract class AppRepository {
   /// (`already_requested`) fırlatır.
   Future<void> requestMembership();
 
+  /// Çok kulüplü yapı: tüm kulüpler, benim kulübüm (yoksa null), kulüp aç ve kulübe katıl.
+  Future<List<ClubInfo>> clubs();
+  Future<ClubInfo?> myClub();
+  Future<ClubInfo> createClub({required String districtNo, required String city, required String name});
+  Future<ClubInfo> joinClub(String clubId);
+
   Future<List<AppNotification>> notifications();
   Future<void> markNotificationRead(String id);
   Future<NotificationPrefs> notificationPrefs();
@@ -152,6 +158,37 @@ class FakeAppRepository implements AppRepository {
 
   @override
   Future<MembershipInfo> myMembership() async => _membership;
+
+  @override
+  final List<ClubInfo> _clubs = [
+    const ClubInfo(id: '2430-gaziantep-alleben', districtNo: '2430', city: 'Gaziantep', name: 'Alleben'),
+    const ClubInfo(id: '2430-gaziantep-kavaklik', districtNo: '2430', city: 'Gaziantep', name: 'Kavaklık'),
+  ];
+  ClubInfo? _myClub;
+
+  @override
+  Future<List<ClubInfo>> clubs() async => List.unmodifiable(_clubs);
+
+  @override
+  Future<ClubInfo?> myClub() async => _myClub;
+
+  @override
+  Future<ClubInfo> createClub({required String districtNo, required String city, required String name}) async {
+    if (!RegExp(r'^\d{3,4}$').hasMatch(districtNo)) {
+      throw AppException('invalid-argument', reason: 'invalid_district');
+    }
+    final id = '$districtNo-${city.trim().toLowerCase().replaceAll(' ', '-')}-${name.trim().toLowerCase().replaceAll(' ', '-')}';
+    if (_clubs.any((c) => c.id == id)) throw AppException('already-exists', reason: 'club_exists');
+    final club = ClubInfo(id: id, districtNo: districtNo, city: city.trim(), name: name.trim());
+    _clubs.add(club);
+    return _myClub = club;
+  }
+
+  @override
+  Future<ClubInfo> joinClub(String clubId) async {
+    final club = _clubs.firstWhere((c) => c.id == clubId, orElse: () => throw AppException('not-found', reason: 'club_not_found'));
+    return _myClub = club;
+  }
 
   @override
   Future<void> requestMembership() async {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AuditEntry } from "../audit/audit";
 import { toCallableError } from "../handlers/callableError";
 import { CallableAuth } from "../handlers/handlers";
-import { ClubTx, createClubHandler } from "../handlers/clubOps";
+import { ClubTx, createClubHandler, joinClubHandler, listClubsHandler } from "../handlers/clubOps";
 import { ClubDoc, buildClub, slugTr } from "./clubs";
 
 const NOW = 1_800_000_000_000;
@@ -96,5 +96,44 @@ describe("createClub", () => {
     const s = setup();
     expect(await failure(createClubHandler(s.deps, authAs("u1"), { ...data, districtNo: "24" }))).toBe("invalid-argument:invalid_district");
     expect(await failure(createClubHandler(s.deps, authAs("u1"), { ...data, name: "" }))).toBe("invalid-argument:invalid_name");
+  });
+});
+
+describe("joinClub / listClubs", () => {
+  const data = { districtNo: "2430", city: "Gaziantep", name: "Alleben" };
+  const id = "2430-gaziantep-alleben";
+
+  it("var olan kulübe katılır ve denetim yazar", async () => {
+    const s = setup();
+    await createClubHandler(s.deps, authAs("u1"), data);
+    expect(await joinClubHandler(s.deps, authAs("u2"), { clubId: id })).toEqual({ clubId: id });
+    expect(s.links["u2"]).toBe(id);
+    expect(s.audit.at(-1)?.action).toBe("club.join");
+  });
+
+  it("giriş zorunlu, olmayan kulüp ve ikinci kulüp reddedilir", async () => {
+    const s = setup();
+    await createClubHandler(s.deps, authAs("u1"), data);
+    await createClubHandler(s.deps, authAs("u3"), { ...data, name: "Kavaklık" });
+    expect(await failure(joinClubHandler(s.deps, null, { clubId: id }))).toBe("unauthenticated:login_required");
+    expect(await failure(joinClubHandler(s.deps, authAs("u2"), { clubId: "yok-yok-yok" }))).toBe("not-found:club_not_found");
+    expect(await failure(joinClubHandler(s.deps, authAs("u1"), { clubId: "2430-gaziantep-kavaklik" }))).toBe(
+      "failed-precondition:already_in_club",
+    );
+  });
+
+  it("aynı kulübe tekrar katılmak hata değildir", async () => {
+    const s = setup();
+    await createClubHandler(s.deps, authAs("u1"), data);
+    expect(await joinClubHandler(s.deps, authAs("u1"), { clubId: id })).toEqual({ clubId: id });
+  });
+
+  it("listClubs özet döner", async () => {
+    const s = setup();
+    await createClubHandler(s.deps, authAs("u1"), data);
+    const reader = { listClubs: async () => Object.values(s.docs) };
+    expect(await listClubsHandler({ reader })).toEqual({
+      clubs: [{ clubId: id, districtNo: "2430", city: "Gaziantep", name: "Alleben" }],
+    });
   });
 });
