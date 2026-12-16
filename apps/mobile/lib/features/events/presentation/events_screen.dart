@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/calendar/calendar_link.dart';
 import '../../../core/format/tr_format.dart';
 import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
@@ -228,6 +230,26 @@ class _EventDetailScreenState extends ConsumerState<EventDetailScreen> {
                     ],
                   ]),
                 ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final ok = await launchUrl(
+                      googleCalendarUri(
+                        title: e.title,
+                        startsAt: e.startsAt,
+                        description: e.description,
+                        location: e.location,
+                      ),
+                      mode: LaunchMode.externalApplication,
+                    );
+                    if (!ok && context.mounted) {
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(const SnackBar(content: Text('Takvim açılamadı.')));
+                    }
+                  },
+                  icon: const Icon(Icons.edit_calendar_outlined),
+                  label: const Text('Takvime ekle'),
+                ),
+                const SizedBox(height: Gaps.sm),
                 if (e.description.isNotEmpty)
                   AppCard(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

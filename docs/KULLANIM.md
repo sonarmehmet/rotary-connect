@@ -15,7 +15,7 @@
 - **Bağış:** Kampanya seç → tutar (₺100/250/500/1000 veya elle) → bilgiler → "Bağış Yap".
   Başarılı olunca **"Makbuzu gör"** ile makbuz ekranı açılır; "Anonim" seçilirse adınız gizlenir.
   Simülasyonda gerçek para çekilmez.
-- **Etkinlikler:** Filtreler (Tümü / Kayıtlarım / Ücretli). Detayda kayıt ol, iptal et, ücretliyse öde.
+- **Etkinlikler:** Filtreler (Tümü / Kayıtlarım / Ücretli). Detayda **Takvime ekle** (Google Takvim açılır), kayıt ol, iptal et, ücretliyse öde.
   Kontenjan doluysa ve bekleme listesi açıksa sıraya girersiniz.
 - **Üyelik:** Profil → Üyelik → "Üyelik talebi gönder"; yönetici onaylayınca yetkiler gelir
   ("Yetkilerimi yenile" ile hızlandırın).

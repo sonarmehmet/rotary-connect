@@ -1,3 +1,5 @@
+> Daha ayrıntılı ve sıralı rehber için önce **`docs/BASLANGIC.md`** dosyasına bakın.
+
 # Rotary Connect — Kurulum Kılavuzu
 
 Bu kılavuz Windows'ta (PowerShell) ücretsiz geliştirme ve **ödeme simülasyonu** için yazılmıştır.
@@ -36,11 +38,11 @@ Bu modda veriler örnek veridir; ekranın üstünde "TEST VERİSİ" bandı gör�
 
 ## 5. Gerçek Firebase ile (ücretsiz Spark planı)
 1. https://console.firebase.google.com adresinde proje açın; Authentication (E-posta/Şifre) ve Firestore'u etkinleştirin.
-2. `dart pub global activate flutterfire_cli` ve her uygulama klasöründe `flutterfire configure`.
+2. Web/mobil Firebase değerleri `--dart-define` ile verilir (ayrıntı: `docs/BASLANGIC.md` bölüm 5).
 3. Kurallar ve indeksler: `firebase deploy --only firestore:rules,firestore:indexes`
 4. Fonksiyonlar (Functions bir ücretli plan — Blaze — gerektirir; şimdilik yerel emülatörle çalışın):
    `firebase emulators:start` (kök klasörde).
-5. Firebase'li giriş noktaları: `flutter run -t lib/main_firebase.dart`.
+5. Firebase'li giriş noktaları: `-t lib/main_firebase.dart` (+ `--dart-define=FIREBASE_...`).
 
 ## 5b. Eski veriyi çok kulüplü yapıya geçirme (Firebase kullanıyorsanız, BİR KEZ)
 ```powershell
@@ -51,8 +53,8 @@ node tools\migrate_default_club.js --project <PROJE_ID>
 Sahte veri modunda gerekmez. Ardından `firebase deploy --only firestore:rules`.
 
 ## 6. İlk yönetici hesabı
-Kayıt olan ilk kullanıcıya `system_admin` rolü, Firebase Admin SDK ile **elle** verilir
-(özel `role` talebi). Roller istemciden verilemez. Ayrıntı: `docs/DATA_MODEL.md`.
+İlk yönetici: `node tools\set_role.js --project <ID> --email <e-posta> --role system_admin`
+(Admin SDK ile `role` claim'i). Roller istemciden verilemez. Ayrıntı: `docs/BASLANGIC.md` 5.4.
 
 ## 7. Ödeme modu
 Varsayılan **simülasyondur**: gerçek tahsilat yapılmaz, makbuzda "SİMÜLASYON" yazar.
