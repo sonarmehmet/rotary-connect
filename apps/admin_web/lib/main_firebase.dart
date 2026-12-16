@@ -11,6 +11,7 @@ import 'data/providers.dart';
 import 'data/remote/admin_callables.dart';
 import 'data/remote/firebase_admin_repository.dart';
 import 'data/remote/firebase_callable_client.dart';
+import 'data/remote/spark_callable_client.dart';
 import 'main.dart';
 
 /// Gerçek (Firebase) giriş noktası. Yapılandırma derleme zamanında verilir
@@ -27,6 +28,9 @@ const _appId = String.fromEnvironment('FIREBASE_APP_ID');
 const _projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
 const _authDomain = String.fromEnvironment('FIREBASE_AUTH_DOMAIN');
 const _senderId = String.fromEnvironment('FIREBASE_SENDER_ID');
+
+/// Ücretsiz mod (`--dart-define=SPARK=true`): Cloud Functions yerine doğrudan Firestore.
+const _spark = bool.fromEnvironment('SPARK');
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -58,7 +62,11 @@ Future<void> main() async {
         ),
         adminRepositoryProvider.overrideWith(
           (ref) => FirebaseAdminRepository(
-            callables: AdminCallables(FirebaseCallableClient()),
+            callables: AdminCallables(
+              _spark
+                  ? SparkCallableClient(actorId: ref.watch(sessionProvider).valueOrNull?.uid ?? '')
+                  : FirebaseCallableClient(),
+            ),
             actorId: ref.watch(sessionProvider).valueOrNull?.uid ?? '',
             clubId: ref.watch(sessionProvider).valueOrNull?.clubId ?? 'default',
           ),

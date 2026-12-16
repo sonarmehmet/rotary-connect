@@ -5,6 +5,7 @@ import 'package:rotary_shared/shared.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'app_exception.dart';
+import 'spark_calls.dart';
 import 'models.dart';
 import 'repository.dart';
 
@@ -18,13 +19,19 @@ class FirebaseAppRepository implements AppRepository {
     FirebaseAuth? auth,
     FirebaseFirestore? db,
     FirebaseFunctions? functions,
+    bool? spark,
   })  : _auth = auth ?? FirebaseAuth.instance,
         _db = db ?? FirebaseFirestore.instance,
+        _spark = spark ?? const bool.fromEnvironment('SPARK'),
         _fn = functions ?? FirebaseFunctions.instanceFor(region: 'europe-west1');
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _db;
   final FirebaseFunctions _fn;
+
+  /// Ücretsiz mod (`--dart-define=SPARK=true`): Functions yerine doğrudan Firestore (bkz. spark_calls.dart).
+  final bool _spark;
+  late final SparkCalls _sparkCalls = SparkCalls(_db, _auth);
 
   String get _uid {
     final u = _auth.currentUser;
@@ -35,6 +42,7 @@ class FirebaseAppRepository implements AppRepository {
   /// Sunucu hatasını (`code` + `details.reason`) Firebase'siz [AppException]'a çevirir; böylece
   /// ekranlar "Kontenjan doldu" gibi gerçek nedeni gösterebilir.
   Future<Map<String, Object?>> _call(String name, Map<String, Object?> data) async {
+    if (_spark) return _sparkCalls.call(name, data);
     try {
       final res = await _fn.httpsCallable(name).call<Object?>(data);
       final d = res.data;
@@ -180,7 +188,17 @@ class FirebaseAppRepository implements AppRepository {
     final token = await u.getIdTokenResult(true);
     final claim = token.claims?['role'];
     // Claim yoksa oturum açmış kullanıcı `registered_user` sayılır (sunucu ve kurallarla aynı varsayılan).
-    final role = claim is String ? AppRole.fromWire(claim) : AppRole.registeredUser;
+    var role = claim is String ? AppRole.fromWire(claim) : AppRole.registeredUser;
+    if (claim is! String) {
+      // Claim yoksa (ücretsiz Spark modu) rol `users/{uid}.role` belgesindendir; kurallar da aynısını kullanır.
+      try {
+        final doc = (await _db.collection('users').doc(u.uid).get()).data();
+        final r = doc?['role'];
+        if (r is String) role = AppRole.fromWire(r);
+      } on FirebaseException {
+        // okunamazsa kayıtlı kullanıcı
+      }
+    }
     return UserProfile(name: u.displayName ?? (u.email ?? ''), email: u.email ?? '', role: role);
   }
 

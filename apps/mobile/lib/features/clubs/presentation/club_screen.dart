@@ -31,6 +31,7 @@ class _ClubScreenState extends ConsumerState<ClubScreen> {
       final club = await action();
       ref.invalidate(myClubProvider);
       ref.invalidate(clubsProvider);
+      await ref.read(sessionProvider.notifier).restore(); // yeni rol (kulübü açan yönetici olur)
       if (mounted) _snack('${club.title} seçildi.');
     } catch (e) {
       if (mounted) _snack(errorMessageTr(e, fallback: 'İşlem tamamlanamadı. Tekrar deneyin.'));

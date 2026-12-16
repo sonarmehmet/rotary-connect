@@ -20,6 +20,9 @@ class AppException implements Exception {
 
 /// Sunucunun `reason` değerlerinin Türkçe karşılıkları (mobilde karşılaşılabilenler).
 const Map<String, String> reasonMessagesTr = {
+  'spark_unavailable': 'Bu özellik ücretsiz modda henüz yok (sunucu gerektirir).',
+  'spark_denied': 'Bu işlem için yetkiniz yok veya ücretsiz mod kapalı.',
+  'invalid_amount': 'Tutar 1 ₺ ile 100.000 ₺ arasında olmalı.',
   'club_exists': 'Bu kulüp zaten kayıtlı.',
   'club_not_found': 'Kulüp bulunamadı.',
   'already_in_club': 'Zaten bir kulübe bağlısınız.',

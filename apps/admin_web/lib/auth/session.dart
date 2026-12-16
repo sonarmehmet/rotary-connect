@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rotary_shared/shared.dart';
@@ -38,12 +39,21 @@ final sessionProvider = StreamProvider<AdminSession?>((ref) {
   return FirebaseAuth.instance.idTokenChanges().asyncMap((user) async {
     if (user == null) return null;
     final token = await user.getIdTokenResult();
-    return AdminSession(
-      uid: user.uid,
-      email: user.email,
-      role: roleFromClaims(token.claims),
-      clubId: clubFromClaims(token.claims),
-    );
+    var role = roleFromClaims(token.claims);
+    var clubId = clubFromClaims(token.claims);
+    if (token.claims?['role'] is! String) {
+      // Claim yoksa (ücretsiz Spark modu) rol ve kulüp `users/{uid}` belgesindendir; kurallar da aynısını kullanır.
+      try {
+        final doc = (await FirebaseFirestore.instance.collection('users').doc(user.uid).get()).data();
+        final r = doc?['role'];
+        if (r is String) role = AppRole.fromWire(r);
+        final c = doc?['clubId'];
+        if (token.claims?['clubId'] is! String && c is String && c.isNotEmpty) clubId = c;
+      } on FirebaseException {
+        // okunamazsa claim'den gelen varsayılanlar
+      }
+    }
+    return AdminSession(uid: user.uid, email: user.email, role: role, clubId: clubId);
   });
 });
 
