@@ -109,3 +109,115 @@ describe("kulüp ayrımı", () => {
     await assertFails(updateDoc(doc(as("u1"), "users/u1"), { clubId: CLUB_A }));
   });
 });
+
+// ---- Ücretsiz Spark modu: Functions olmadan istemci yazımları (app_settings/public.sparkMode) ----
+import { serverTimestamp, writeBatch, increment } from "firebase/firestore";
+
+describe("Spark modu", () => {
+  const CLUB = "2430-gaziantep-alleben";
+  const clubDoc = (uid) => ({ districtNo: "2430", city: "Gaziantep", name: "Alleben", ownerId: uid, createdAt: serverTimestamp(), status: "active" });
+
+  async function sparkOn(on = true) {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "app_settings/public"), { sparkMode: on });
+    });
+  }
+  const plain = (uid) => env.authenticatedContext(uid).firestore(); // claim yok → rol/kulüp users belgesinden
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "users/n1"), { email: "n1@x.co" });
+      await setDoc(doc(db, "users/n2"), { email: "n2@x.co" });
+    });
+  });
+
+  it("mod kapalıyken (Blaze kurulumu) istemci kulüp açamaz", async () => {
+    await sparkOn(false);
+    const db = plain("n1");
+    const b = writeBatch(db);
+    b.set(doc(db, `clubs/${CLUB}`), clubDoc("n1"));
+    b.update(doc(db, "users/n1"), { clubId: CLUB, role: "system_admin" });
+    await assertFails(b.commit());
+  });
+
+  it("kulüp açan kişi kendi kulübünün yöneticisi olur; başkası adına açılamaz", async () => {
+    await sparkOn();
+    const db = plain("n1");
+    const b = writeBatch(db);
+    b.set(doc(db, `clubs/${CLUB}`), clubDoc("n1"));
+    b.update(doc(db, "users/n1"), { clubId: CLUB, role: "system_admin" });
+    await assertSucceeds(b.commit());
+
+    const evil = plain("n2");
+    const e = writeBatch(evil);
+    e.set(doc(evil, "clubs/2430-gaziantep-baska"), clubDoc("n1")); // ownerId başkası
+    e.update(doc(evil, "users/n2"), { clubId: "2430-gaziantep-baska", role: "system_admin" });
+    await assertFails(e.commit());
+  });
+
+  it("var olan kulübü ele geçirme veya kulübü olmadan yönetici olma reddedilir", async () => {
+    await sparkOn();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), `clubs/${CLUB}`), { ...clubDoc("n1"), createdAt: new Date() });
+    });
+    const db = plain("n2");
+    await assertFails(updateDoc(doc(db, "users/n2"), { clubId: CLUB, role: "system_admin" })); // var olan kulüpte yönetici
+    await assertFails(updateDoc(doc(db, "users/n2"), { role: "system_admin" })); // kulüpsüz yönetici
+    await assertSucceeds(updateDoc(doc(db, "users/n2"), { clubId: CLUB })); // katılmak serbest
+    await assertFails(updateDoc(doc(db, "users/n2"), { clubId: "2430-baska-baska" })); // ikinci kulüp / olmayan kulüp
+  });
+
+  it("kulüp yöneticisi kendi kulübündeki kullanıcıya rol verir; başka kulübe veremez, kendine veremez", async () => {
+    await sparkOn();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "users/adm"), { role: "system_admin", clubId: CLUB });
+      await setDoc(doc(db, "users/m1"), { clubId: CLUB });
+      await setDoc(doc(db, "users/x1"), { clubId: "2430-gaziantep-kavaklik" });
+    });
+    const db = plain("adm");
+    await assertSucceeds(updateDoc(doc(db, "users/m1"), { role: "content_manager" }));
+    await assertFails(updateDoc(doc(db, "users/x1"), { role: "content_manager" }));
+    await assertFails(updateDoc(doc(db, "users/adm"), { role: "registered_user" }));
+    await assertFails(updateDoc(doc(plain("m1"), "users/m1"), { role: "system_admin" })); // kendini yükseltemez
+  });
+
+  it("üyelik talebi: kendi adına, bekliyor durumunda; onayı yalnızca kulüp yöneticisi verir", async () => {
+    await sparkOn();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "users/adm"), { role: "system_admin", clubId: CLUB });
+      await setDoc(doc(db, "users/m1"), { clubId: CLUB });
+    });
+    const base = { userId: "m1", memberNo: null, status: "pending", requestedAt: serverTimestamp(), joinedAt: null, approvedBy: null, clubId: CLUB };
+    await assertFails(setDoc(doc(plain("m2"), "club_members/m1"), base)); // başkası adına
+    await assertFails(setDoc(doc(plain("m1"), "club_members/m1"), { ...base, status: "active" })); // kendini onaylayamaz
+    await assertSucceeds(setDoc(doc(plain("m1"), "club_members/m1"), base));
+    await assertFails(updateDoc(doc(plain("m1"), "club_members/m1"), { status: "active", memberNo: "1" }));
+    await assertSucceeds(updateDoc(doc(plain("adm"), "club_members/m1"), { status: "active", memberNo: "1", approvedBy: "adm" }));
+  });
+
+  it("simülasyon bağışı ve kampanya toplamı birebir eşleşmeli", async () => {
+    await sparkOn();
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "donation_campaigns/c1"), { status: "active", verifiedTotalMinor: 1000, donorCount: 1 });
+    });
+    const db = plain("n1");
+    const donation = { userId: "n1", donorName: "Ali", amountMinor: 5000, currency: "TRY", campaignId: "c1", status: "succeeded", simulated: true, anonymous: false, receiptNo: "sim_1", createdAt: serverTimestamp() };
+
+    const ok = writeBatch(db);
+    ok.set(doc(db, "donations/d1"), donation);
+    ok.update(doc(db, "donation_campaigns/c1"), { verifiedTotalMinor: 6000, donorCount: 2, lastDonationId: "d1" });
+    await assertSucceeds(ok.commit());
+
+    const cheat = writeBatch(db); // tutar uyuşmuyor
+    cheat.set(doc(db, "donations/d2"), donation);
+    cheat.update(doc(db, "donation_campaigns/c1"), { verifiedTotalMinor: 9999999, donorCount: 3, lastDonationId: "d2" });
+    await assertFails(cheat.commit());
+
+    await assertFails(updateDoc(doc(db, "donation_campaigns/c1"), { verifiedTotalMinor: 9999999, donorCount: 3, lastDonationId: "yok" })); // bağışsız artış
+    await assertFails(setDoc(doc(db, "donations/d3"), { ...donation, simulated: false })); // gerçek tahsilat istemciden olmaz
+    await assertFails(setDoc(doc(db, "donations/d4"), { ...donation, userId: "baskasi" }));
+  });
+});

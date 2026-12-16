@@ -8,7 +8,19 @@ service cloud.firestore {
 
     // ---------- Yardımcılar ----------
     function signedIn() { return request.auth != null; }
-    function role() { return signedIn() ? request.auth.token.get('role', 'registered_user') : 'visitor'; }
+    // Rol/kulüp kaynağı: Auth claim (Functions kuruluysa); claim yoksa `users/{uid}` belgesi (ücretsiz Spark modu).
+    function userData() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        ? get(/databases/$(database)/documents/users/$(request.auth.uid)).data : {};
+    }
+    function role() { return signedIn() ? request.auth.token.get('role', userData().get('role', 'registered_user')) : 'visitor'; }
+    // Spark modu: Functions olmadan istemci yazımları. Yalnızca `app_settings/public.sparkMode == true` ise açılır
+    // (Firebase konsolundan elle ayarlanır; Blaze + Functions kurulumunda kapalı kalır, kurallar sıkı).
+    function spark() {
+      return exists(/databases/$(database)/documents/app_settings/public)
+        && get(/databases/$(database)/documents/app_settings/public).data.get('sparkMode', false) == true;
+    }
+    function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
     function isSystemAdmin() { return role() == 'system_admin'; }
     function isFinance() { return role() == 'finance_manager' || isSystemAdmin(); }
@@ -16,7 +28,7 @@ service cloud.firestore {
 
     // Çok kulüplü yapı (docs/MULTI_CLUB.md): yetkililer yalnızca kendi kulüplerinin belgelerine dokunur.
     // `clubId` claim'i yoksa veya belgede `clubId` yoksa 'default' (eski, tek kulüplü veri) sayılır.
-    function myClub() { return signedIn() ? request.auth.token.get('clubId', 'default') : 'default'; }
+    function myClub() { return signedIn() ? request.auth.token.get('clubId', userData().get('clubId', 'default')) : 'default'; }
     function inClub(d) { return d.get('clubId', 'default') == myClub(); }
     function stampedMine() { return request.resource.data.get('clubId', 'default') == myClub(); }
     // Para akışı, bildirim ve kayıt verileri henüz kulübe göre ayrılmadı: yalnızca varsayılan kulüp yetkilileri.
@@ -33,22 +45,72 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if isOwner(uid) || (isSystemAdmin() && inClub(resource.data));
       allow create: if isOwner(uid) && !('role' in request.resource.data) && !('clubId' in request.resource.data);
-      allow update: if isOwner(uid)
-        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'clubId'])
-        && unchanged('email');
+      allow update: if
+        // sıradan profil güncellemesi (rol/kulüp değişmez)
+        (isOwner(uid)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'clubId'])
+          && unchanged('email'))
+        // Spark: mevcut kulübe katıl (yalnızca kulübü ve yetkisi olmayan kullanıcı)
+        || (spark() && isOwner(uid)
+          && resource.data.get('clubId', '') == ''
+          && resource.data.get('role', 'registered_user') == 'registered_user'
+          && onlyKeys(['clubId'])
+          && request.resource.data.clubId is string
+          && exists(/databases/$(database)/documents/clubs/$(request.resource.data.clubId)))
+        // Spark: kulüp aç (kulüp belgesi AYNI batch'te oluşturulur; açan kişi kendi kulübünün yöneticisi olur)
+        || (spark() && isOwner(uid)
+          && resource.data.get('clubId', '') == ''
+          && resource.data.get('role', 'registered_user') == 'registered_user'
+          && onlyKeys(['clubId', 'role'])
+          && request.resource.data.role == 'system_admin'
+          && request.resource.data.clubId is string
+          && !exists(/databases/$(database)/documents/clubs/$(request.resource.data.clubId))
+          && existsAfter(/databases/$(database)/documents/clubs/$(request.resource.data.clubId))
+          && getAfter(/databases/$(database)/documents/clubs/$(request.resource.data.clubId)).data.ownerId == uid)
+        // Spark: kulüp yöneticisi kendi kulübündeki BAŞKA bir kullanıcının rolünü değiştirir
+        || (spark() && isSystemAdmin() && uid != request.auth.uid
+          && resource.data.get('clubId', 'default') == myClub()
+          && onlyKeys(['role'])
+          && request.resource.data.role in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'system_admin']);
       allow delete: if false; // hesap silme Functions üzerinden (KVKK süreci)
     }
 
     // ---------- Kulüpler (herkes okur; yazma yalnızca Functions) ----------
     match /clubs/{id} {
       allow read: if true;
-      allow write: if false;
+      allow create: if spark() && signedIn()
+        && request.resource.data.keys().hasOnly(['districtNo', 'city', 'name', 'ownerId', 'createdAt', 'status'])
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.districtNo is string && request.resource.data.districtNo.matches('^[0-9]{3,4}$')
+        && request.resource.data.city is string && request.resource.data.city.size() >= 2 && request.resource.data.city.size() <= 60
+        && request.resource.data.name is string && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80
+        && id.matches('^[0-9]{3,4}-[a-z0-9]+(-[a-z0-9]+)*$')
+        && id.matches('^' + request.resource.data.districtNo + '-.*')
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('clubId', '') == id;
+      allow update, delete: if false;
     }
 
     // ---------- Üyelik ve aidat (yalnızca okuma) ----------
     match /club_members/{id} {
       allow read: if isOwner(resource.data.userId) || ((isFinance() || isSystemAdmin()) && inClub(resource.data));
-      allow write: if false;
+      // Spark: üyelik talebi (belge kimliği = kullanıcı kimliği) ve yönetici onayı/sonlandırması.
+      allow create: if spark() && signedIn() && id == request.auth.uid
+        && request.resource.data.keys().hasOnly(['userId', 'memberNo', 'status', 'requestedAt', 'joinedAt', 'approvedBy', 'clubId'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.get('memberNo', null) == null
+        && request.resource.data.get('approvedBy', null) == null
+        && request.resource.data.clubId == myClub()
+        && request.resource.data.requestedAt == request.time;
+      allow update: if spark() && (
+        (isOwner(resource.data.userId) && resource.data.status == 'resigned'
+          && onlyKeys(['status', 'requestedAt']) && request.resource.data.status == 'pending')
+        || (isSystemAdmin() && inClub(resource.data)
+          && onlyKeys(['status', 'memberNo', 'joinedAt', 'approvedBy'])
+          && request.resource.data.status in ['active', 'suspended', 'resigned']));
+      allow delete: if false;
     }
     match /membership_dues/{id} {
       allow read: if isOwner(resource.data.userId) || financeLegacy();
@@ -65,13 +127,33 @@ service cloud.firestore {
       // Doğrulanmış toplam tutarı yalnızca Functions günceller.
       allow create: if (isContent() || isFinance()) && stampedMine()
         && request.resource.data.get('verifiedTotalMinor', 0) == 0;
-      allow update: if (isContent() || isFinance()) && inClub(resource.data) && stampedMine()
-        && unchanged('verifiedTotalMinor');
+      allow update: if ((isContent() || isFinance()) && inClub(resource.data) && stampedMine()
+        && unchanged('verifiedTotalMinor'))
+        // Spark: bağış toplamı, aynı batch'te oluşan bağış belgesiyle birebir eşleşirse artar.
+        || (spark()
+          && onlyKeys(['verifiedTotalMinor', 'donorCount', 'lastDonationId'])
+          && request.resource.data.lastDonationId is string
+          && !exists(/databases/$(database)/documents/donations/$(request.resource.data.lastDonationId))
+          && existsAfter(/databases/$(database)/documents/donations/$(request.resource.data.lastDonationId))
+          && getAfter(/databases/$(database)/documents/donations/$(request.resource.data.lastDonationId)).data.campaignId == id
+          && getAfter(/databases/$(database)/documents/donations/$(request.resource.data.lastDonationId)).data.amountMinor
+              == request.resource.data.verifiedTotalMinor - resource.data.get('verifiedTotalMinor', 0)
+          && request.resource.data.get('donorCount', 0) == resource.data.get('donorCount', 0) + 1);
       allow delete: if false;
     }
     match /donations/{id} {
       allow read: if isOwner(resource.data.get('userId', '')) || financeLegacy();
-      allow write: if false;
+      // Spark: YALNIZCA simülasyon bağışı (gerçek tahsilat yok). Toplam, kampanya belgesinde aynı batch'te artar.
+      allow create: if spark()
+        && request.resource.data.keys().hasOnly(['userId', 'donorName', 'amountMinor', 'currency', 'campaignId', 'status', 'simulated', 'anonymous', 'receiptNo', 'createdAt', 'clubId'])
+        && request.resource.data.simulated == true
+        && request.resource.data.status == 'succeeded'
+        && request.resource.data.amountMinor is int
+        && request.resource.data.amountMinor >= 100 && request.resource.data.amountMinor <= 10000000
+        && (request.resource.data.get('userId', null) == null
+            || (signedIn() && request.resource.data.userId == request.auth.uid))
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
     }
 
     // ---------- Ödemeler ve iadeler (yalnızca okuma) ----------
