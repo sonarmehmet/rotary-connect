@@ -10,6 +10,12 @@ Bu rehber sıfırdan başlayan biri için yazıldı (Windows 10/11, PowerShell).
 | 2. Yerel emülatör | Gerçek sunucu mantığını bilgisayarında dene | ~30 dk | Hayır (ücretsiz) |
 | 3. Gerçek Firebase | İnternette yayınla | ~2 saat | Evet (Blaze planı + kart) |
 
+> **ÜCRETSİZ yol:** Seviye 1 ve 2 tamamen ücretsizdir. Firebase'in ücretsiz (Spark) planı Cloud Functions'ı
+> desteklemez; bu uygulamanın güvenliği (ödeme, rol, kulüp ayrımı) Functions'a dayandığı için **ortak/kalıcı veriyle
+> gerçek kullanım (Seviye 3) ücretli planı (Blaze, kart gerekir) ister**. Kullanım küçükken Blaze'in aylık ücretsiz
+> kotası genelde faturayı 0'da tutar, ama garanti değildir. Ücretsiz kalmak için: **Bölüm 3b** (ücretsiz canlı demo) ve
+> Seviye 2 (kendi bilgisayarında emülatör).
+>
 > Şimdilik **ödemeler simülasyondur**: gerçek para çekilmez. Gerçek ödeme için iyzico hesabı ve onaylı hukuki metinler gerekir (en sonda).
 
 ---
@@ -105,6 +111,14 @@ flutter run -d chrome
 - [ ] Üyeler (talep onayı), Aidat, Ödemeler, Raporlar (CSV)
 
 Not: Bu modda veriler bellekte tutulur; sayfayı yenileyince sıfırlanır. Bu beklenen davranıştır.
+
+## 3b. Ücretsiz canlı demo (GitHub Pages, kart yok)
+Uygulamayı ve paneli tarayıcıda, **örnek veriyle**, herkese açık bir adreste yayınlar (telefondan açıp göstermek için ideal):
+1. GitHub'da depo → **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+2. **Actions → demo-site → Run workflow**.
+3. Bitince adresler: `https://sonarmehmet.github.io/rotary-connect/` (mobil) ve `.../rotary-connect/admin/` (panel).
+Veri bellektedir ve kalıcı değildir; demoya gerçek kişi verisi girmeyin. (Her `git push`ta otomatik çalışan test
+altyapısı da ücretsizdir: GitHub → Actions → **CI** sekmesinde Flutter ve backend testlerinin yeşil olduğunu görürsün.)
 
 ## 4. Seviye 2 — Yerel Firebase emülatörü (gerçek sunucu mantığı, ücretsiz)
 

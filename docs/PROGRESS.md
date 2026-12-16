@@ -166,3 +166,7 @@ Yazıldı (`apps/admin_web/lib`): `core/` (biçim/İstanbul saati, Türkçe aram
 - Kulüp ayrımı: handler guard'ları, Firestore kuralları, admin/mobil sorgu filtresi ve damgalama, geçiş betiği. Backend 270 test geçti; kurallar/Flutter DOĞRULANMADI.
 - Roller (kulüp görev adları): Başkan = system_admin, Sekreter = content_manager, Sayman = finance_manager (etiketler güncellendi; ayrı enum eklenmedi).
 - Kalan: kulüp bazlı para akışı, süper yönetici paneli, düzenli bağış, FCM, üye rehberi.
+
+## Doğrulama (2026-12-17) — GitHub Actions CI
+- CI yeşil (commit 3524f82): shared 15, mobile 30, admin_web 85 Flutter testi, `flutter analyze` temiz; backend 270 vitest; Firestore kuralları emülatörü 11 test; emülatörde callable duman testi. Artık "DOĞRULANMADI" notları bu kapsam için geçerli değildir; yeni ekranların GÖRSEL kalitesi ve gerçek Firebase bağlantısı hâlâ elle denenmelidir.
+- Ücretsiz demo: `.github/workflows/pages.yml` (GitHub Pages, örnek veri).

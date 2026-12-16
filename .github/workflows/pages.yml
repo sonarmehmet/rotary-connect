@@ -1,0 +1,46 @@
+name: demo-site
+# ÜCRETSİZ canlı demo: mobil uygulamayı (web) ve yönetim panelini ÖRNEK VERİYLE GitHub Pages'e yayınlar.
+# Kurulum (bir kez): GitHub → Settings → Pages → Build and deployment → Source: "GitHub Actions".
+# Çalıştırma: Actions → demo-site → Run workflow. Adresler:
+#   https://<kullanıcı>.github.io/rotary-connect/        (mobil uygulama, web sürümü)
+#   https://<kullanıcı>.github.io/rotary-connect/admin/  (yönetim paneli)
+# Veri bellektedir (kalıcı değil, herkese açık demo): gerçek üye/kişi verisi GİRMEYİN.
+on: workflow_dispatch
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - name: Mobil (web) derle
+        working-directory: apps/mobile
+        run: |
+          flutter pub get
+          flutter build web --release --base-href /rotary-connect/
+      - name: Panel derle
+        working-directory: apps/admin_web
+        run: |
+          flutter pub get
+          flutter build web --release --base-href /rotary-connect/admin/
+      - name: Birleştir
+        run: |
+          mkdir -p site
+          cp -r apps/mobile/build/web/. site/
+          mkdir -p site/admin
+          cp -r apps/admin_web/build/web/. site/admin/
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
