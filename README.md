@@ -40,3 +40,5 @@ cd apps/admin_web && flutter pub get && flutter run -d chrome   # yönetim panel
 cd apps/mobile    && flutter pub get && flutter run -d chrome   # mobil uygulama (veya telefon/emülatör)
 ```
 Gerçek Firebase için: `flutterfire configure`, sonra `flutter run -t lib/main_firebase.dart`.
+
+Kurulum: docs/KURULUM.md · Kullanım: docs/KULLANIM.md

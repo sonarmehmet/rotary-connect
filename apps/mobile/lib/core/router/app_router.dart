@@ -8,6 +8,7 @@ import '../../features/auth/presentation/login_screen.dart';
 import '../../features/auth/presentation/register_screen.dart';
 import '../../features/donations/presentation/campaign_screen.dart';
 import '../../features/donations/presentation/donate_screen.dart';
+import '../../features/donations/presentation/receipt_screen.dart';
 import '../../features/membership/presentation/membership_screen.dart';
 import '../../features/dues/presentation/dues_screen.dart';
 import '../../features/events/presentation/events_screen.dart';
@@ -34,6 +35,7 @@ abstract final class Routes {
   static const login = '/login';
   static const register = '/register';
   static const membership = '/membership';
+  static const receipt = '/receipt';
   static const campaign = '/campaign/:id';
   static String campaignPath(String id) => '/campaign/${Uri.encodeComponent(id)}';
 }
@@ -90,6 +92,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.campaign,
         builder: (_, state) => CampaignScreen(campaignId: state.pathParameters['id'] ?? ''),
+      ),
+      GoRoute(
+        path: Routes.receipt,
+        redirect: (_, state) => state.extra is ReceiptData ? null : Routes.donate,
+        builder: (_, state) => ReceiptScreen(data: state.extra! as ReceiptData),
       ),
       GoRoute(
         path: Routes.membership,

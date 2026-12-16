@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:rotary_shared/shared.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/env/app_env.dart';
+import '../../../core/router/app_router.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/app_exception.dart';
 import '../../../data/models.dart';
@@ -12,6 +14,7 @@ import '../../../data/repository.dart';
 import '../../../data/validators.dart';
 import '../../../shared/widgets/test_data_banner.dart';
 import '../../../shared/widgets/ui_kit.dart';
+import 'receipt_screen.dart';
 
 /// Bağış akışı: kampanya → tutar → bağışçı bilgisi → onay. Ana sayfadaki hızlı tutar düğmeleri
 /// `?amount=250&campaign=<id>` ile bu ekranı önceden doldurur.
@@ -69,21 +72,37 @@ class _DonateScreenState extends ConsumerState<DonateScreen> {
     if (_busy || !_form.currentState!.validate()) return;
     setState(() => _busy = true);
     try {
-      final res = await ref.read(repositoryProvider).donate(DonationRequest(
-            campaignId: _campaignId,
-            amount: Money.tryParseTr(_amount.text)!,
-            donorName: _name.text.trim(),
-            donorEmail: _email.text.trim(),
-            anonymous: _anonymous,
-            clientKey: _clientKey,
-          ));
+      final request = DonationRequest(
+        campaignId: _campaignId,
+        amount: Money.tryParseTr(_amount.text)!,
+        donorName: _name.text.trim(),
+        donorEmail: _email.text.trim(),
+        anonymous: _anonymous,
+        clientKey: _clientKey,
+      );
+      final campaignTitle = ref
+          .read(campaignsProvider)
+          .valueOrNull
+          ?.where((c) => c.id == _campaignId)
+          .map((c) => c.title)
+          .firstOrNull;
+      final res = await ref.read(repositoryProvider).donate(request);
       if (!mounted) return;
       final url = res.checkoutUrl;
       if (res.pending && url != null) {
         await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
       }
       if (!mounted) return;
-      await showDialog<void>(
+      final receipt = ReceiptData(
+        reference: res.paymentId,
+        amount: request.amount,
+        donorName: request.donorName,
+        anonymous: request.anonymous,
+        createdAt: DateTime.now(),
+        simulated: res.simulated,
+        campaignTitle: campaignTitle,
+      );
+      final wantsReceipt = await showDialog<bool>(
         context: context,
         builder: (_) => AlertDialog(
           icon: Icon(
@@ -97,9 +116,16 @@ class _DonateScreenState extends ConsumerState<DonateScreen> {
               : (url != null
                   ? 'Ödeme sayfası açıldı. Ödeme tamamlanınca bağışınız onaylanır ve bildirim alırsınız.'
                   : 'Bağışınız kaydedildi; ödeme sonucu bekleniyor. Simülasyon modunda sonuç yönetici tarafından verilir.')),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Tamam'))],
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Tamam')),
+            if (res.succeeded)
+              FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Makbuzu gör')),
+          ],
         ),
       );
+      if (wantsReceipt == true && mounted) {
+        context.push(Routes.receipt, extra: receipt);
+      }
       if (res.succeeded || res.pending) {
         _amount.clear();
         _clientKey = 'k${DateTime.now().microsecondsSinceEpoch}';

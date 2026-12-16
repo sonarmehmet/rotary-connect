@@ -1,0 +1,40 @@
+# Rotary Connect — Kullanım Kılavuzu
+
+## Roller
+| Rol | Ne yapabilir |
+|---|---|
+| Ziyaretçi | Kampanya, etkinlik, proje ve haberleri görür; bağış yapabilir |
+| Kayıtlı kullanıcı | Profil, üyelik talebi, etkinlik kaydı |
+| Kulüp üyesi | Aidatlarını görür ve öder, üye etkinliklerine kayıt olur |
+| İçerik yöneticisi (sekreter) | Etkinlik, haber, proje, kampanya, bildirim yönetir |
+| Finans yöneticisi (sayman) | Aidat, ödeme, iade, rapor ve CSV |
+| Sistem yöneticisi | Tüm panel, rol atama, denetim kaydı |
+
+## Mobil uygulama
+- **Ana sayfa:** Öne çıkan kampanya, yaklaşan etkinlikler, son haberler; hızlı tutarlı "Bağış Yap".
+- **Bağış:** Kampanya seç → tutar (₺100/250/500/1000 veya elle) → bilgiler → "Bağış Yap".
+  Başarılı olunca **"Makbuzu gör"** ile makbuz ekranı açılır; "Anonim" seçilirse adınız gizlenir.
+  Simülasyonda gerçek para çekilmez.
+- **Etkinlikler:** Filtreler (Tümü / Kayıtlarım / Ücretli). Detayda kayıt ol, iptal et, ücretliyse öde.
+  Kontenjan doluysa ve bekleme listesi açıksa sıraya girersiniz.
+- **Üyelik:** Profil → Üyelik → "Üyelik talebi gönder"; yönetici onaylayınca yetkiler gelir
+  ("Yetkilerimi yenile" ile hızlandırın).
+- **Aidat:** Üyeler için dönem listesi, durum etiketleri ve "Öde".
+- **Profil:** Bildirim ayarları, KVKK silme talebi, çıkış.
+
+## Web yönetim paneli
+- **Etkinlik ekleme:** Etkinlikler → **Yeni etkinlik**. Form bölümleri: Genel bilgiler, Tarih ve kayıt,
+  Ücret ve kontenjan, Düzenleyen. Ücret 0 ise etkinlik ücretsizdir. Taslak etkinlik uygulamada görünmez;
+  durumu "Yayında" yapın. Kontenjan, mevcut onaylı + rezerve kayıt sayısının altına indirilemez.
+- **Bağış kampanyaları / Projeler / Haberler:** Listeden satıra tıklayıp düzenleyin.
+- **Aidat:** Toplu aidat oluşturma, manuel ödeme girme, iade.
+- **Raporlar:** Dönem toplamları ve CSV dışa aktarma.
+- **Roller / Üyeler:** Üyelik taleplerini onaylama ve rol atama.
+- **Denetim:** Hassas işlemlerin kaydı (kim, ne zaman, ne yaptı).
+
+## Çok kulüplü yapı (planlanan)
+Her kulüp (ör. 2430 / Gaziantep / Alleben, Kavaklık) kendi üyeleri ve etkinlikleriyle ayrı olacak.
+Durum ve plan: `docs/MULTI_CLUB.md`. Henüz tek kulüp çalışır.
+
+## Güvenlik notları
+Tutarlar kuruş cinsinden tutulur; istemci mali veri yazamaz; tüm yazmalar sunucu fonksiyonlarından geçer.

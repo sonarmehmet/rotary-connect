@@ -300,6 +300,7 @@ class _EventFormDialogState extends ConsumerState<EventFormDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _FormSection('Genel bilgiler', Icons.info_outline),
             fieldPad(
               TextFormField(
                 controller: _title,
@@ -329,6 +330,7 @@ class _EventFormDialogState extends ConsumerState<EventFormDialog> {
                 validator: requiredText(min: 2, max: 200),
               ),
             ),
+            _FormSection('Tarih ve kayıt', Icons.event_outlined),
             fieldPad(
               DateFormField(
                 label: 'Başlangıç',
@@ -354,28 +356,36 @@ class _EventFormDialogState extends ConsumerState<EventFormDialog> {
                 onChanged: (v) => _deadline = v,
               ),
             ),
-            fieldPad(
-              TextFormField(
-                controller: _fee,
-                decoration: fieldDecoration('Ücret (₺)', helper: '0 = ücretsiz'),
-                keyboardType: TextInputType.number,
-                validator: moneyValidator(allowZero: true),
+            _FormSection('Ücret ve kontenjan', Icons.payments_outlined),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: fieldPad(
+                  TextFormField(
+                    controller: _fee,
+                    decoration: fieldDecoration('Ücret (₺)', helper: '0 = ücretsiz'),
+                    keyboardType: TextInputType.number,
+                    validator: moneyValidator(allowZero: true),
+                  ),
+                ),
               ),
-            ),
-            fieldPad(
-              TextFormField(
-                controller: _capacity,
-                decoration: old == null
-                    ? fieldDecoration('Kontenjan')
-                    : fieldDecoration(
-                        'Kontenjan',
-                        helper: 'Onaylı: ${old.confirmedCount}, '
-                            'rezerve: ${old.reservedCount}',
-                      ),
-                keyboardType: TextInputType.number,
-                validator: positiveInt,
+              const SizedBox(width: 12),
+              Expanded(
+                child: fieldPad(
+                  TextFormField(
+                    controller: _capacity,
+                    decoration: old == null
+                        ? fieldDecoration('Kontenjan')
+                        : fieldDecoration(
+                            'Kontenjan',
+                            helper: 'Onaylı: ${old.confirmedCount}, '
+                                'rezerve: ${old.reservedCount}',
+                          ),
+                    keyboardType: TextInputType.number,
+                    validator: positiveInt,
+                  ),
+                ),
               ),
-            ),
+            ]),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text('Bekleme listesi açık'),
@@ -399,6 +409,7 @@ class _EventFormDialogState extends ConsumerState<EventFormDialog> {
                 validator: requiredText(min: 3, max: 1000),
               ),
             ),
+            _FormSection('Düzenleyen', Icons.person_outline),
             fieldPad(
               TextFormField(
                 controller: _organizerName,
@@ -421,6 +432,30 @@ class _EventFormDialogState extends ConsumerState<EventFormDialog> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Form içi bölüm başlığı.
+class _FormSection extends StatelessWidget {
+  const _FormSection(this.title, this.icon);
+
+  final String title;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 12),
+      child: Row(children: [
+        Icon(icon, size: 18, color: const Color(BrandColors.navy)),
+        const SizedBox(width: 8),
+        Text(title,
+            style: const TextStyle(
+                fontWeight: FontWeight.w700, color: Color(BrandColors.navy))),
+        const SizedBox(width: 8),
+        const Expanded(child: Divider()),
+      ]),
     );
   }
 }
