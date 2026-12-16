@@ -13,6 +13,16 @@ service cloud.firestore {
     function isSystemAdmin() { return role() == 'system_admin'; }
     function isFinance() { return role() == 'finance_manager' || isSystemAdmin(); }
     function isContent() { return role() == 'content_manager' || isSystemAdmin(); }
+
+    // Çok kulüplü yapı (docs/MULTI_CLUB.md): yetkililer yalnızca kendi kulüplerinin belgelerine dokunur.
+    // `clubId` claim'i yoksa veya belgede `clubId` yoksa 'default' (eski, tek kulüplü veri) sayılır.
+    function myClub() { return signedIn() ? request.auth.token.get('clubId', 'default') : 'default'; }
+    function inClub(d) { return d.get('clubId', 'default') == myClub(); }
+    function stampedMine() { return request.resource.data.get('clubId', 'default') == myClub(); }
+    // Para akışı, bildirim ve kayıt verileri henüz kulübe göre ayrılmadı: yalnızca varsayılan kulüp yetkilileri.
+    function legacyClub() { return myClub() == 'default'; }
+    function staffContent(d) { return isContent() && inClub(d); }
+    function financeLegacy() { return isFinance() && legacyClub(); }
     function unchanged(field) {
       return request.resource.data.get(field, null) == resource.data.get(field, null);
     }
@@ -21,7 +31,7 @@ service cloud.firestore {
     // Kaynak doğruluk Auth claim'idir. `role` alanı yalnızca Functions'ın yazdığı görüntüleme
     // aynasıdır (panel kullanıcı listesi); kullanıcı bu alanı oluşturamaz/değiştiremez.
     match /users/{uid} {
-      allow read: if isOwner(uid) || isSystemAdmin();
+      allow read: if isOwner(uid) || (isSystemAdmin() && inClub(resource.data));
       allow create: if isOwner(uid) && !('role' in request.resource.data) && !('clubId' in request.resource.data);
       allow update: if isOwner(uid)
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'clubId'])
@@ -37,69 +47,73 @@ service cloud.firestore {
 
     // ---------- Üyelik ve aidat (yalnızca okuma) ----------
     match /club_members/{id} {
-      allow read: if isOwner(resource.data.userId) || isFinance() || isSystemAdmin();
+      allow read: if isOwner(resource.data.userId) || ((isFinance() || isSystemAdmin()) && inClub(resource.data));
       allow write: if false;
     }
     match /membership_dues/{id} {
-      allow read: if isOwner(resource.data.userId) || isFinance();
+      allow read: if isOwner(resource.data.userId) || financeLegacy();
       allow write: if false;
     }
     match /membership_due_payments/{id} {
-      allow read: if isOwner(resource.data.userId) || isFinance();
+      allow read: if isOwner(resource.data.userId) || financeLegacy();
       allow write: if false;
     }
 
     // ---------- Bağış ----------
     match /donation_campaigns/{id} {
-      allow read: if resource.data.status in ['active', 'completed'] || isContent() || isFinance();
+      allow read: if resource.data.status in ['active', 'completed'] || staffContent(resource.data) || (isFinance() && inClub(resource.data));
       // Doğrulanmış toplam tutarı yalnızca Functions günceller.
-      allow create: if (isContent() || isFinance())
+      allow create: if (isContent() || isFinance()) && stampedMine()
         && request.resource.data.get('verifiedTotalMinor', 0) == 0;
-      allow update: if (isContent() || isFinance()) && unchanged('verifiedTotalMinor');
+      allow update: if (isContent() || isFinance()) && inClub(resource.data) && stampedMine()
+        && unchanged('verifiedTotalMinor');
       allow delete: if false;
     }
     match /donations/{id} {
-      allow read: if isOwner(resource.data.get('userId', '')) || isFinance();
+      allow read: if isOwner(resource.data.get('userId', '')) || financeLegacy();
       allow write: if false;
     }
 
     // ---------- Ödemeler ve iadeler (yalnızca okuma) ----------
     match /payments/{id} {
-      allow read: if isOwner(resource.data.get('userId', '')) || isFinance();
+      allow read: if isOwner(resource.data.get('userId', '')) || financeLegacy();
       allow write: if false;
     }
     match /refunds/{id} {
-      allow read: if isFinance();
+      allow read: if financeLegacy();
       allow write: if false;
     }
 
     // ---------- Etkinlikler ----------
     match /events/{id} {
-      allow read: if resource.data.status == 'published' || isContent();
+      allow read: if resource.data.status == 'published' || staffContent(resource.data);
       // Kontenjan sayaçlarını yalnızca Functions (transaction) değiştirir.
-      allow create: if isContent()
+      allow create: if isContent() && stampedMine()
         && request.resource.data.get('reservedCount', 0) == 0
         && request.resource.data.get('confirmedCount', 0) == 0;
-      allow update: if isContent() && unchanged('reservedCount') && unchanged('confirmedCount');
+      allow update: if isContent() && inClub(resource.data) && stampedMine() && unchanged('reservedCount') && unchanged('confirmedCount');
       allow delete: if false;
     }
     match /event_registrations/{id} {
-      allow read: if isOwner(resource.data.get('userId', '')) || isContent() || isFinance();
+      allow read: if isOwner(resource.data.get('userId', '')) || ((isContent() || isFinance()) && legacyClub());
       allow write: if false;
     }
 
     // ---------- İçerik ----------
     match /projects/{id} {
-      allow read: if resource.data.status in ['ongoing', 'completed'] || isContent();
-      allow write: if isContent();
+      allow read: if resource.data.status in ['ongoing', 'completed'] || staffContent(resource.data);
+      allow create: if isContent() && stampedMine();
+      allow update, delete: if isContent() && inClub(resource.data) && stampedMine();
     }
     match /news/{id} {
-      allow read: if resource.data.get('published', false) == true || isContent();
-      allow write: if isContent();
+      allow read: if resource.data.get('published', false) == true || staffContent(resource.data);
+      allow create: if isContent() && stampedMine();
+      allow update, delete: if isContent() && inClub(resource.data) && stampedMine();
     }
     match /announcements/{id} {
-      allow read: if resource.data.get('published', false) == true || isContent();
-      allow write: if isContent();
+      allow read: if resource.data.get('published', false) == true || staffContent(resource.data);
+      allow create: if isContent() && stampedMine();
+      allow update, delete: if isContent() && inClub(resource.data) && stampedMine();
     }
 
     // ---------- Bildirimler ----------
@@ -113,20 +127,20 @@ service cloud.firestore {
 
     // ---------- Önceden toplanmış raporlar (yalnızca Functions yazar) ----------
     match /report_aggregates/{id} {
-      allow read: if isFinance();
+      allow read: if financeLegacy();
       allow write: if false;
     }
 
     // ---------- Denetim kayıtları ----------
     match /audit_logs/{id} {
-      allow read: if isSystemAdmin();
+      allow read: if isSystemAdmin() && legacyClub();
       allow write: if false;
     }
 
     // ---------- Ayarlar ----------
     match /app_settings/{id} {
-      allow read: if id == 'public' || isSystemAdmin();
-      allow write: if isSystemAdmin();
+      allow read: if id == 'public' || (isSystemAdmin() && legacyClub());
+      allow write: if isSystemAdmin() && legacyClub();
     }
 
     // Varsayılan: her şey kapalı.

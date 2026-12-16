@@ -131,7 +131,7 @@ export const sendAnnouncement = callable((a, d) =>
 /** YALNIZCA simülasyon: sistem yöneticisi bekleyen simüle ödemeyi sonuçlandırır (canlıda kapalı). */
 export const simulatePaymentResult = callable(async (a, d) => {
   const ctx = requireAuth(a);
-  if (isLive() || ctx.role !== "system_admin") throw new HttpsError("permission-denied", "İzin yok");
+  if (isLive() || ctx.role !== "system_admin" || ctx.clubId !== "default") throw new HttpsError("permission-denied", "İzin yok");
   const o = (d ?? {}) as { paymentId?: unknown; outcome?: unknown };
   if (typeof o.paymentId !== "string" || (o.outcome !== "succeeded" && o.outcome !== "failed")) throw new HttpsError("invalid-argument", "Geçersiz istek");
   const p = await paymentRunner.run((tx) => tx.getPayment(o.paymentId as string));

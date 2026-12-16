@@ -42,6 +42,14 @@ Bu modda veriler örnek veridir; ekranın üstünde "TEST VERİSİ" bandı gör�
    `firebase emulators:start` (kök klasörde).
 5. Firebase'li giriş noktaları: `flutter run -t lib/main_firebase.dart`.
 
+## 5b. Eski veriyi çok kulüplü yapıya geçirme (Firebase kullanıyorsanız, BİR KEZ)
+```powershell
+cd C:\Users\ZALMAN\Documents\GitHub\rotary-connect\functions; npm install; cd ..
+node tools\migrate_default_club.js --project <PROJE_ID> --dry-run
+node tools\migrate_default_club.js --project <PROJE_ID>
+```
+Sahte veri modunda gerekmez. Ardından `firebase deploy --only firestore:rules`.
+
 ## 6. İlk yönetici hesabı
 Kayıt olan ilk kullanıcıya `system_admin` rolü, Firebase Admin SDK ile **elle** verilir
 (özel `role` talebi). Roller istemciden verilemez. Ayrıntı: `docs/DATA_MODEL.md`.

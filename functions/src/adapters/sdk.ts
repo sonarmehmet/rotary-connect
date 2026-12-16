@@ -92,6 +92,13 @@ export class AdminSdkAuthRoles implements AuthRolePort {
     await this.auth.setCustomUserClaims(userId, { ...(u.customClaims ?? {}), role });
   }
 
+  async setClubClaims(userId: string, clubId: string, role: Role | null): Promise<void> {
+    const u = await this.auth.getUser(userId);
+    const next: Record<string, unknown> = { ...(u.customClaims ?? {}), clubId };
+    if (role !== null) next["role"] = role;
+    await this.auth.setCustomUserClaims(userId, next);
+  }
+
   /** Küçük kulüp ölçeği için tüm kullanıcılar taranır (yalnızca `last_admin` denetimi kullanır). */
   async countWithRole(role: Role): Promise<number> {
     let count = 0;

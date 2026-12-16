@@ -62,3 +62,50 @@ describe("denetim ve sunucu koleksiyonları", () => {
     await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), "payments/p1")));
   });
 });
+
+// ---- Çok kulüplü yapı: yetkililer yalnızca kendi kulüplerine dokunur ----
+const asClub = (uid, role, clubId) => env.authenticatedContext(uid, { role, clubId }).firestore();
+const CLUB_A = "2430-gaziantep-alleben";
+const CLUB_B = "2430-gaziantep-kavaklik";
+
+describe("kulüp ayrımı", () => {
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "events/eA"), { clubId: CLUB_A, status: "draft", reservedCount: 0, confirmedCount: 0 });
+      await setDoc(doc(db, "events/eOld"), { status: "draft", reservedCount: 0, confirmedCount: 0 }); // eski veri = default
+      await setDoc(doc(db, "club_members/mA"), { userId: "uA", clubId: CLUB_A, status: "pending" });
+    });
+  });
+
+  it("kulüp yetkilisi kendi kulübünün taslağını okur/yazar, başkasınınkini değil", async () => {
+    await assertSucceeds(getDoc(doc(asClub("a", "content_manager", CLUB_A), "events/eA")));
+    await assertFails(getDoc(doc(asClub("b", "content_manager", CLUB_B), "events/eA")));
+    await assertSucceeds(updateDoc(doc(asClub("a", "content_manager", CLUB_A), "events/eA"), { title: "x" }));
+    await assertFails(updateDoc(doc(asClub("b", "content_manager", CLUB_B), "events/eA"), { title: "x" }));
+  });
+
+  it("yeni içerik kendi kulüp damgasıyla açılır; başka kulüp adına açılamaz", async () => {
+    const base = { status: "draft", reservedCount: 0, confirmedCount: 0 };
+    await assertSucceeds(setDoc(doc(asClub("a", "content_manager", CLUB_A), "events/new1"), { ...base, clubId: CLUB_A }));
+    await assertFails(setDoc(doc(asClub("a", "content_manager", CLUB_A), "events/new2"), { ...base, clubId: CLUB_B }));
+    await assertFails(setDoc(doc(asClub("a", "content_manager", CLUB_A), "events/new3"), base)); // damga yok = default
+  });
+
+  it("claim'siz eski yönetici yalnızca damgasız (eski) veriye erişir", async () => {
+    await assertSucceeds(getDoc(doc(as("old", "content_manager"), "events/eOld")));
+    await assertFails(getDoc(doc(as("old", "content_manager"), "events/eA")));
+  });
+
+  it("üyelik listesi ve para verisi kulüp sınırında kalır", async () => {
+    await assertSucceeds(getDoc(doc(asClub("a", "system_admin", CLUB_A), "club_members/mA")));
+    await assertFails(getDoc(doc(asClub("b", "system_admin", CLUB_B), "club_members/mA")));
+    await assertFails(getDoc(doc(asClub("fb", "finance_manager", CLUB_B), "payments/p1")));
+    await assertFails(getDoc(doc(asClub("a", "system_admin", CLUB_A), "audit_logs/a1")));
+    await assertSucceeds(getDoc(doc(as("fin", "finance_manager"), "payments/p1")));
+  });
+
+  it("kullanıcı kendi clubId alanını istemciden değiştiremez", async () => {
+    await assertFails(updateDoc(doc(as("u1"), "users/u1"), { clubId: CLUB_A }));
+  });
+});

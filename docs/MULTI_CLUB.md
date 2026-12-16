@@ -26,11 +26,17 @@ herhangi bir callable'a bağlı değildir.
 3. **Faz 3:** Mobil ilk açılış akışı (splash → kayıt/giriş → kulüp seç veya oluştur), kulüp bağlamı tüm sorgularda; admin panelde kulüp başlığı.
 4. **Faz 4:** Geçiş betiği (eski veri → varsayılan kulüp), süper yönetici paneli (kulüp listesi, askıya alma).
 
-## Durum (2026-12-16, 3. tur)
+## Durum (2026-12-17)
 
-- **Yapıldı:** `createClub`, `joinClub`, `listClubs` callable'ları (Firestore adaptörü: `FirestoreClubTxRunner`/`FirestoreClubReader`), `clubs` koleksiyonu kuralı (herkes okur, yazma yok), `users.clubId` istemciden yazılamaz, mobil "Kulübüm" ekranı (seç / yeni aç), 265 backend testi geçti.
-- **YAPILMADI (bilinçli):** verinin kulübe göre ayrılması. Kampanya/etkinlik/aidat/ödeme belgelerinde hâlâ `clubId` yok; roller global. Bu yüzden kulüp sahibi yönetici yetkisi ALMAZ. Emülatör olmadan kural/handler değişikliği güvenli doğrulanamaz.
-- **Sıradaki:** her handler ve kural `clubId` denetimi, sahibe kulüp kapsamlı rol, kulüp başlığı admin panelde, eski veri geçişi.
+**Uygulandı (kod hazır, emülatörde DOĞRULANMADI):**
+- `createClub` / `joinClub` / `listClubs`; kulübü açan kişi kendi kulübünde `system_admin` + `clubId` claim alır, katılan yalnızca `clubId`. Yetkili/üye roller kulüp değiştiremez.
+- Handler'lar: `AuthContext.clubId`; rol atama, üyelik onay/sonlandırma yalnızca aynı kulüpteki kullanıcıya uygulanır. Üyelik belgeleri kulüp damgası taşır.
+- Para akışı (aidat, iade, rapor, manuel ödeme), duyuru ve etkinlik kayıtları henüz kulübe göre ayrılmadı: **yalnızca varsayılan kulüp** yetkilileri kullanır (`requireDefaultClub`); yeni kulüplerde bu özellikler kapalıdır.
+- Firestore kuralları: içerik (etkinlik, proje, haber, duyuru, kampanya), üyelik listesi ve kullanıcı listesi `clubId` ile sınırlı; içerik yazımı kendi kulüp damgasını zorunlu kılar; `users.clubId` istemciden yazılamaz. Emülatör testleri `tests/rules` içinde (çalıştırılmadı).
+- Admin panel: oturumdaki `clubId` ile sorgu filtresi ve yazma damgası; mobil: içerik kullanıcının kulübüne göre filtrelenir (kulüpsüz/ziyaretçi → `default`).
+- Geçiş betiği: `tools/migrate_default_club.js` (eski belgelere `clubId: 'default'`). **Yayından ÖNCE çalıştırılmalı**, yoksa sorgular eski veriyi göremez.
+
+**Bilinçli sınırlar / yapılacaklar:** kulüp bazlı para akışı ve kulüp bazlı rapor/denetim; platform genelinde süper yönetici ve kulüp askıya alma; `last_admin` denetimi şimdilik tüm sistem genelinde sayılır; kulüp değiştirme/ayrılma akışı yok.
 
 ## Karar notları (varsayılan, değiştirilebilir)
 

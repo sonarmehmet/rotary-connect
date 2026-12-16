@@ -79,13 +79,24 @@ export class FirestoreAdminTxRunner implements AdminTxRunner {
           return snaps.some((s) => s.id !== exceptId);
         },
         async saveMember(id, doc) {
-          fs.set(members.doc(id), memberRow(doc, clock));
+          // Üyelik belgesi kulüp damgası taşır (Firestore kuralları panelde kulüp sınırını buna göre uygular).
+          const u = await fs.getDoc(db.collection("users").doc(doc.userId));
+          const club = u.exists ? (u.data() ?? {})["clubId"] : undefined;
+          fs.set(members.doc(id), {
+            ...memberRow(doc, clock),
+            clubId: typeof club === "string" && club.length > 0 ? club : "default",
+          });
         },
         getUserRole: (userId) => auth.getRole(userId),
         async setUserRole(userId, role) {
           claims.push({ userId, role });
         },
         countUsersWithRole: (role) => auth.countWithRole(role),
+        async getUserClub(userId) {
+          const u = await fs.getDoc(db.collection("users").doc(userId));
+          const v = u.exists ? (u.data() ?? {})["clubId"] : undefined;
+          return typeof v === "string" && v.length > 0 ? v : "default";
+        },
       };
       return fn(tx);
     });
@@ -316,12 +327,19 @@ export class FirestoreRefundSweepSource implements RefundSweepSource {
 const CLUBS = "clubs";
 
 /** Kulüp oluşturma/katılma transaction'ı. Kullanıcı belgesi yoksa oluşturulur (yalnızca `clubId`). */
-export class FirestoreClubTxRunner implements ClubTxRunner {
-  constructor(private readonly db: FsDb, private readonly clock: Clock) {}
+export interface AuthClubPort {
+  /** `clubId` claim'ini yazar; `role` verilirse onu da (mevcut diğer claim'ler korunur). */
+  setClubClaims(userId: string, clubId: string, role: Role | null): Promise<void>;
+}
 
-  run<T>(fn: (tx: ClubTx) => Promise<T>): Promise<T> {
-    const { db, clock } = this;
-    return db.runTransaction(async (fs: FsTx) => {
+export class FirestoreClubTxRunner implements ClubTxRunner {
+  constructor(private readonly db: FsDb, private readonly clock: Clock, private readonly auth: AuthClubPort) {}
+
+  async run<T>(fn: (tx: ClubTx) => Promise<T>): Promise<T> {
+    const { db, clock, auth } = this;
+    const claims: { userId: string; clubId: string; role: Role | null }[] = [];
+    const out = await db.runTransaction(async (fs: FsTx) => {
+      claims.length = 0; // yeniden denemede birikmesin
       const clubs = db.collection(CLUBS);
       const users = db.collection("users");
       const tx: ClubTx = {
@@ -345,9 +363,15 @@ export class FirestoreClubTxRunner implements ClubTxRunner {
           if ((await fs.getDoc(ref)).exists) fs.update(ref, { clubId });
           else fs.set(ref, { clubId });
         },
+        async setUserClaims(userId, clubId, role) {
+          claims.push({ userId, clubId, role });
+        },
       };
       return fn(tx);
     });
+    // Auth yazımı transaction başarıyla bittikten sonra yapılır (kullanıcı token'ını yenilemeli).
+    for (const c of claims) await auth.setClubClaims(c.userId, c.clubId, c.role);
+    return out;
   }
 }
 

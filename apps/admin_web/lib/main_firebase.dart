@@ -60,6 +60,7 @@ Future<void> main() async {
           (ref) => FirebaseAdminRepository(
             callables: AdminCallables(FirebaseCallableClient()),
             actorId: ref.watch(sessionProvider).valueOrNull?.uid ?? '',
+            clubId: ref.watch(sessionProvider).valueOrNull?.clubId ?? 'default',
           ),
         ),
       ],

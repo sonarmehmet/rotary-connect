@@ -28,9 +28,13 @@ export interface CallableAuth {
   readonly token: Readonly<Record<string, unknown>>;
 }
 
+export const DEFAULT_CLUB_ID = "default";
+
 export interface AuthContext {
   readonly uid: string;
   readonly role: Role;
+  /** Auth claim `clubId`; claim yoksa varsayılan (eski, tek kulüplü) kulüp. */
+  readonly clubId: string;
 }
 
 /** Oturum zorunlu. Rol claim'i yoksa `registered_user` (Firestore kurallarıyla aynı varsayılan). */
@@ -39,7 +43,22 @@ export function requireAuth(auth: CallableAuth | null | undefined): AuthContext 
     throw new DomainError("unauthenticated", "Bu işlem için giriş yapmalısınız", "login_required");
   }
   const claim = auth.token["role"];
-  return { uid: auth.uid, role: claim === undefined ? "registered_user" : parseRole(claim) };
+  const club = auth.token["clubId"];
+  return {
+    uid: auth.uid,
+    role: claim === undefined ? "registered_user" : parseRole(claim),
+    clubId: typeof club === "string" && club.length > 0 ? club : DEFAULT_CLUB_ID,
+  };
+}
+
+/**
+ * Para akışı, bildirim ve etkinlik kayıtları henüz kulübe göre ayrılmadı (docs/MULTI_CLUB.md); bu verilere
+ * yalnızca varsayılan (eski) kulübün yetkilileri erişebilir. Yeni kulüplerin yetkilileri reddedilir.
+ */
+export function requireDefaultClub(ctx: AuthContext): void {
+  if (ctx.clubId !== DEFAULT_CLUB_ID) {
+    throw new DomainError("permission-denied", "Bu özellik kulübünüz için henüz etkin değil", "club_feature_unavailable");
+  }
 }
 
 export interface AuditSink {
@@ -102,7 +121,7 @@ export async function cancelRegistrationHandler(
   const out = await deps.events.cancelRegistration({
     registrationId,
     actorUserId: ctx.uid,
-    actorIsStaff: EVENT_STAFF.includes(ctx.role),
+    actorIsStaff: EVENT_STAFF.includes(ctx.role) && ctx.clubId === DEFAULT_CLUB_ID,
     nowMs: deps.nowMs(),
     reservationMinutes: deps.reservationMinutes,
   });
@@ -238,6 +257,7 @@ export async function recordManualPaymentHandler(
 ): Promise<{ paymentId: string; effectsApplied: boolean }> {
   const ctx = requireAuth(auth);
   requireRole(ctx.role, ["finance_manager"]);
+  requireDefaultClub(ctx);
   const o = asObject(data, "data");
   const input = {
     kind: asEnum(o["kind"], "kind", ["membership_due", "donation", "event_fee"] as const),

@@ -161,3 +161,8 @@ Yazıldı (`apps/admin_web/lib`): `core/` (biçim/İstanbul saati, Türkçe aram
 ## Revizyon 2026-12-16 (3. tur)
 - Eklendi: kulüp seç/aç/katıl (backend + mobil), Firestore `clubs` kuralı, `clubId` istemci yazımına kapalı. Backend: 265 test, tip kontrolü temiz. Flutter DOĞRULANMADI.
 - Hâlâ yok: kulüp bazlı veri ayrımı, ayrı başkan rolü, düzenli bağış, FCM, üye rehberi.
+
+## Revizyon 2026-12-17 (4. tur)
+- Kulüp ayrımı: handler guard'ları, Firestore kuralları, admin/mobil sorgu filtresi ve damgalama, geçiş betiği. Backend 270 test geçti; kurallar/Flutter DOĞRULANMADI.
+- Roller (kulüp görev adları): Başkan = system_admin, Sekreter = content_manager, Sayman = finance_manager (etiketler güncellendi; ayrı enum eklenmedi).
+- Kalan: kulüp bazlı para akışı, süper yönetici paneli, düzenli bağış, FCM, üye rehberi.

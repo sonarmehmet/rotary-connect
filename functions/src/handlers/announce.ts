@@ -8,7 +8,7 @@ import {
   buildAnnouncementNotification,
   shouldSend,
 } from "../notifications/notifications";
-import { AuditSink, CallableAuth, requireAuth } from "./handlers";
+import { AuditSink, CallableAuth, requireAuth, requireDefaultClub } from "./handlers";
 import { asEnum, asObject, asString } from "./validate";
 
 /**
@@ -82,6 +82,7 @@ export async function sendAnnouncementHandler(
 ): Promise<{ recipients: number; sent: number; skippedByPreferences: number }> {
   const ctx = requireAuth(auth);
   requireRole(ctx.role, ANNOUNCERS);
+  requireDefaultClub(ctx);
 
   const o = asObject(data, "data");
   const audience = parseAudience(o["audience"]);

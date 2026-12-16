@@ -5,11 +5,14 @@ import 'package:rotary_shared/shared.dart';
 /// Oturum: kimlik + rol. Rolün kaynağı Auth custom claim `role`'dür; arayüzdeki
 /// kontroller yalnızca kullanıcı deneyimidir, asıl yetki sunucudadır.
 class AdminSession {
-  const AdminSession({required this.uid, required this.email, required this.role});
+  const AdminSession({required this.uid, required this.email, required this.role, this.clubId = 'default'});
 
   final String uid;
   final String? email;
   final AppRole role;
+
+  /// Auth claim `clubId`; yoksa 'default' (eski, tek kulüplü veri).
+  final String clubId;
 
   /// Panele girebilen roller (üye/ziyaretçi/kayıtlı kullanıcı giremez).
   bool get isStaff =>
@@ -25,6 +28,11 @@ AppRole roleFromClaims(Map<String, dynamic>? claims) {
   return AppRole.fromWire(v);
 }
 
+String clubFromClaims(Map<String, dynamic>? claims) {
+  final v = claims?['clubId'];
+  return v is String && v.isNotEmpty ? v : 'default';
+}
+
 /// Oturum akışı. `idTokenChanges` rol claim'i yenilenince de tetiklenir.
 final sessionProvider = StreamProvider<AdminSession?>((ref) {
   return FirebaseAuth.instance.idTokenChanges().asyncMap((user) async {
@@ -34,6 +42,7 @@ final sessionProvider = StreamProvider<AdminSession?>((ref) {
       uid: user.uid,
       email: user.email,
       role: roleFromClaims(token.claims),
+      clubId: clubFromClaims(token.claims),
     );
   });
 });

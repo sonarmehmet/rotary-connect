@@ -1,5 +1,6 @@
 import { buildAuditEntry } from "../audit/audit";
 import { ClubDoc, buildClub } from "../clubs/clubs";
+import { Role } from "../lib/roles";
 import { DomainError } from "../lib/errors";
 import { AuditSink, CallableAuth, requireAuth } from "./handlers";
 import { asObject, asString } from "./validate";
@@ -11,6 +12,18 @@ export interface ClubTx {
   clubIdOfUser(userId: string): Promise<string | null>;
   saveClub(doc: ClubDoc): Promise<void>;
   setUserClub(userId: string, clubId: string): Promise<void>;
+  /**
+   * Auth claim'lerini ayarlar (transaction sonrası uygulanır): `clubId` her zaman, `role` yalnızca
+   * verilirse. Kulübü açan kişi kendi kulübünde `system_admin` olur; kapsam `clubId` claim'iyle sınırlıdır.
+   */
+  setUserClaims(userId: string, clubId: string, role: Role | null): Promise<void>;
+}
+
+/** Kulüp değiştirmek yalnızca sıradan kayıtlı kullanıcıya açıktır; yetkili/üye rolü başka kulübe taşınamaz. */
+function requireUnaffiliated(role: Role): void {
+  if (role !== "registered_user") {
+    throw new DomainError("failed-precondition", "Yetkili veya üye hesap kulüp değiştiremez", "role_blocks_club_change");
+  }
 }
 
 export interface ClubTxRunner {
@@ -33,6 +46,7 @@ export async function createClubHandler(
   data: unknown,
 ): Promise<{ clubId: string }> {
   const ctx = requireAuth(auth);
+  requireUnaffiliated(ctx.role);
   const o = asObject(data, "data");
   const districtNo = asString(o["districtNo"], "districtNo", { max: 4 });
   const city = asString(o["city"], "city", { min: 2, max: 60 });
@@ -49,6 +63,7 @@ export async function createClubHandler(
     }
     await tx.saveClub(club);
     await tx.setUserClub(ctx.uid, club.id);
+    await tx.setUserClaims(ctx.uid, club.id, "system_admin");
   });
 
   await deps.audit.write(
@@ -93,6 +108,7 @@ export async function joinClubHandler(
   data: unknown,
 ): Promise<{ clubId: string }> {
   const ctx = requireAuth(auth);
+  requireUnaffiliated(ctx.role);
   const o = asObject(data, "data");
   const clubId = asString(o["clubId"], "clubId", { min: 3, max: 120 });
   await deps.store.run(async (tx) => {
@@ -104,6 +120,7 @@ export async function joinClubHandler(
       throw new DomainError("failed-precondition", "Zaten başka bir kulübe bağlısınız", "already_in_club");
     }
     await tx.setUserClub(ctx.uid, clubId);
+    await tx.setUserClaims(ctx.uid, clubId, null);
   });
   await deps.audit.write(
     buildAuditEntry({

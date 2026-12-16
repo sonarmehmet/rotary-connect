@@ -6,7 +6,7 @@ import { Role, requireRole } from "../lib/roles";
 import { EffectsTxRunner } from "../payments/effects";
 import { planRefund } from "../payments/refunds";
 import { PaymentKindWire, PaymentTx, PaymentDoc } from "../payments/repo";
-import { AuditSink, CallableAuth, requireAuth } from "./handlers";
+import { AuditSink, CallableAuth, requireAuth, requireDefaultClub } from "./handlers";
 import { asBool, asEnum, asInt, asObject, asOptionalString, asString } from "./validate";
 
 /**
@@ -29,6 +29,16 @@ export interface AdminTx {
   /** Auth custom claim'ini yazar (uygulama Admin SDK `setCustomUserClaims` kullanır). */
   setUserRole(userId: string, role: Role): Promise<void>;
   countUsersWithRole(role: Role): Promise<number>;
+  /** Kullanıcının kulübü (`users/{uid}.clubId`); yoksa varsayılan kulüp. */
+  getUserClub(userId: string): Promise<string>;
+}
+
+/** Kulüp yöneticisi yalnızca kendi kulübündeki kullanıcıya dokunabilir. */
+async function assertSameClub(tx: AdminTx, actorClubId: string, userId: string): Promise<void> {
+  if ((await tx.getUserClub(userId)) !== actorClubId) {
+    // Varlık sızdırmamak için "bulunamadı" ile aynı hata.
+    throw new DomainError("not-found", "Kullanıcı bulunamadı", "user_not_found");
+  }
 }
 
 export interface AdminTxRunner {
@@ -69,6 +79,7 @@ export async function assignRoleHandler(
   const before = await deps.store.run(async (tx) => {
     const current = await tx.getUserRole(userId);
     if (current === null) throw new DomainError("not-found", "Kullanıcı bulunamadı", "user_not_found");
+    await assertSameClub(tx, ctx.clubId, userId);
     if (current === role) {
       throw new DomainError("failed-precondition", "Kullanıcı zaten bu role sahip", "same_role");
     }
@@ -154,6 +165,7 @@ export async function approveMembershipHandler(
     if (!member) throw new DomainError("not-found", "Üyelik kaydı bulunamadı", "member_not_found");
     const currentRole = await tx.getUserRole(member.userId);
     if (currentRole === null) throw new DomainError("not-found", "Kullanıcı bulunamadı", "user_not_found");
+    await assertSameClub(tx, ctx.clubId, member.userId);
     const result = approveMembership(ctx.role, ctx.uid, member, currentRole, memberNo, nowMs);
     if (await tx.memberNoTaken(result.member.memberNo ?? memberNo, memberId)) {
       throw new DomainError("already-exists", "Bu üye numarası zaten kullanılıyor", "member_no_taken");
@@ -193,6 +205,7 @@ export async function endMembershipHandler(
     if (!member) throw new DomainError("not-found", "Üyelik kaydı bulunamadı", "member_not_found");
     const currentRole = await tx.getUserRole(member.userId);
     if (currentRole === null) throw new DomainError("not-found", "Kullanıcı bulunamadı", "user_not_found");
+    await assertSameClub(tx, ctx.clubId, member.userId);
     const result = endMembership(ctx.role, member, to, currentRole);
     await tx.saveMember(memberId, result.member);
     if (result.newRole !== currentRole) await tx.setUserRole(member.userId, result.newRole);
@@ -245,6 +258,7 @@ export async function assignDuesHandler(
 ): Promise<{ created: number; skipped: number; periodId: string }> {
   const ctx = requireAuth(auth);
   requireRole(ctx.role, ["finance_manager"]);
+  requireDefaultClub(ctx);
   const o = asObject(data, "data");
   const periodLabel = asString(o["periodLabel"], "periodLabel", { min: 3, max: 40 });
   const amountMinor = asInt(o["amountMinor"], "amountMinor", { min: 1, max: 1_000_000_000 });
@@ -319,6 +333,7 @@ export async function cancelDueHandler(
 ): Promise<{ dueId: string; status: "cancelled" }> {
   const ctx = requireAuth(auth);
   requireRole(ctx.role, ["finance_manager"]);
+  requireDefaultClub(ctx);
   const o = asObject(data, "data");
   const dueId = asString(o["dueId"], "dueId", { max: 128 });
   const reason = asString(o["reason"], "reason", { min: 5, max: 300 });
@@ -394,6 +409,7 @@ export async function issueRefundHandler(
 ): Promise<{ refundId: string; paymentStatus: string; refundedMinor: number; effectsApplied: boolean }> {
   const ctx = requireAuth(auth);
   requireRole(ctx.role, ["finance_manager"]);
+  requireDefaultClub(ctx);
   const o = asObject(data, "data");
   const paymentId = asString(o["paymentId"], "paymentId", { max: 128 });
   const amountMinor = asInt(o["amountMinor"], "amountMinor", { min: 1, max: 1_000_000_000 });
@@ -524,6 +540,7 @@ export async function exportReportHandler(
 ): Promise<{ csv: string; rows: number }> {
   const ctx = requireAuth(auth);
   requireRole(ctx.role, ["finance_manager"]);
+  requireDefaultClub(ctx);
   const o = asObject(data, "data");
   const kind = asEnum(o["kind"], "kind", ["payments", "dues", "refunds"] as const);
   const fromMs = o["fromMs"] === undefined || o["fromMs"] === null ? null : asInt(o["fromMs"], "fromMs", { min: 0, max: Number.MAX_SAFE_INTEGER });

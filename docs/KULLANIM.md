@@ -32,9 +32,13 @@
 - **Roller / Üyeler:** Üyelik taleplerini onaylama ve rol atama.
 - **Denetim:** Hassas işlemlerin kaydı (kim, ne zaman, ne yaptı).
 
-## Çok kulüplü yapı (planlanan)
-Her kulüp (ör. 2430 / Gaziantep / Alleben, Kavaklık) kendi üyeleri ve etkinlikleriyle ayrı olacak.
-Durum ve plan: `docs/MULTI_CLUB.md`. Henüz tek kulüp çalışır.
+## Çok kulüplü yapı
+Profil → **Kulübüm**: mevcut bir kulübe katılın veya bölge/il/ad girerek kendi kulübünüzü açın
+(ör. 2430 / Gaziantep / Alleben). Kulübü açan kişi o kulübün yöneticisi (başkan) olur; web panelinde kendi
+kulübünün etkinlik, proje, haber, kampanya ve üyelerini yönetir. Rol/kulüp değişince çıkış-giriş yapın.
+Aidat/ödeme/rapor özellikleri şimdilik yalnızca ilk (varsayılan) kulüpte çalışır. Ayrıntı: `docs/MULTI_CLUB.md`.
+
+Rotary görev adları: Başkan = kulüp yöneticisi, Sekreter = içerik yöneticisi, Sayman = finans yöneticisi.
 
 ## Güvenlik notları
 Tutarlar kuruş cinsinden tutulur; istemci mali veri yazamaz; tüm yazmalar sunucu fonksiyonlarından geçer.

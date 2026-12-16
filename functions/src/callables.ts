@@ -46,7 +46,7 @@ function build() {
         await applyRefundEffects(refundEffects, p, refundId, amount, full);
       },
     },
-    clubs: { store: new FirestoreClubTxRunner(db, timestampClock), audit, nowMs },
+    clubs: { store: new FirestoreClubTxRunner(db, timestampClock, roles), audit, nowMs },
     clubReader: { reader: new FirestoreClubReader(db, timestampClock) },
     cancel: { runner: refundEffects.runner, audit, nowMs },
     exports: { reader: new FirestoreExportReader(db, timestampClock), audit, nowMs },

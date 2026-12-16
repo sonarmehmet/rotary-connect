@@ -6,7 +6,7 @@ import { ClubTx, createClubHandler, joinClubHandler, listClubsHandler } from "..
 import { ClubDoc, buildClub, slugTr } from "./clubs";
 
 const NOW = 1_800_000_000_000;
-const authAs = (uid: string): CallableAuth => ({ uid, token: {} });
+const authAs = (uid: string, role?: string): CallableAuth => ({ uid, token: role === undefined ? {} : { role } });
 
 async function failure(p: Promise<unknown>): Promise<string> {
   try {
@@ -22,18 +22,20 @@ function setup(userClubs: Record<string, string> = {}, clubs: Record<string, Clu
   const audit: AuditEntry[] = [];
   const docs = { ...clubs };
   const links = { ...userClubs };
+  const claimLog: { u: string; c: string; r: string | null }[] = [];
   const tx: ClubTx = {
     getClub: async (id) => docs[id] ?? null,
     clubIdOfUser: async (u) => links[u] ?? null,
     saveClub: async (d) => void (docs[d.id] = d),
     setUserClub: async (u, c) => void (links[u] = c),
+    setUserClaims: async (u, c, r) => void claimLog.push({ u, c, r }),
   };
   const deps = {
     store: { run: async <T>(fn: (t: ClubTx) => Promise<T>) => fn(tx) },
     audit: { write: async (e: AuditEntry) => void audit.push(e) },
     nowMs: () => NOW,
   };
-  return { deps, audit, docs, links };
+  return { deps, audit, docs, links, claimLog };
 }
 
 describe("slugTr", () => {
@@ -135,5 +137,28 @@ describe("joinClub / listClubs", () => {
     expect(await listClubsHandler({ reader })).toEqual({
       clubs: [{ clubId: id, districtNo: "2430", city: "Gaziantep", name: "Alleben" }],
     });
+  });
+});
+
+describe("kulüp claim'leri", () => {
+  const data = { districtNo: "2430", city: "Gaziantep", name: "Alleben" };
+
+  it("kulübü açan kendi kulübünde system_admin olur; katılan yalnızca clubId alır", async () => {
+    const s = setup();
+    await createClubHandler(s.deps, authAs("u1"), data);
+    await joinClubHandler(s.deps, authAs("u2"), { clubId: "2430-gaziantep-alleben" });
+    expect(s.claimLog).toEqual([
+      { u: "u1", c: "2430-gaziantep-alleben", r: "system_admin" },
+      { u: "u2", c: "2430-gaziantep-alleben", r: null },
+    ]);
+  });
+
+  it("yetkili veya üye hesap kulüp açamaz/değiştiremez", async () => {
+    const s = setup();
+    for (const role of ["club_member", "content_manager", "finance_manager", "system_admin"]) {
+      expect(await failure(createClubHandler(s.deps, authAs("x", role), data))).toBe("failed-precondition:role_blocks_club_change");
+      expect(await failure(joinClubHandler(s.deps, authAs("x", role), { clubId: "a-b-c" }))).toBe("failed-precondition:role_blocks_club_change");
+    }
+    expect(s.claimLog).toHaveLength(0);
   });
 });

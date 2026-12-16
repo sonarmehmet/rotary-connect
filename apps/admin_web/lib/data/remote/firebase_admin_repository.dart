@@ -21,6 +21,7 @@ class FirebaseAdminRepository implements AdminRepository {
     required AdminCallables callables,
     FirebaseFirestore? firestore,
     required this.actorId,
+    this.clubId = 'default',
   })  : _calls = callables,
         _db = firestore ?? FirebaseFirestore.instance;
 
@@ -32,6 +33,20 @@ class FirebaseAdminRepository implements AdminRepository {
   /// Oturumdaki kullanıcı (haber `authorId` alanı için).
   final String actorId;
 
+  /// Oturumdaki yetkilinin kulübü. Kulübe ait koleksiyonlar bu değerle filtrelenir ve yazılan belgeler
+  /// bu değerle damgalanır (Firestore kuralları aynı sınırı uygular; eski veri için geçiş betiği
+  /// `tools/migrate_default_club.js` çalıştırılmış olmalı).
+  final String clubId;
+
+  /// Henüz kulübe göre ayrılmamış veri (para akışı, kayıtlar, denetim): yalnızca varsayılan kulüp görür.
+  static const _legacyOnly = {
+    'membership_dues', 'payments', 'donations', 'refunds', 'event_registrations', 'audit_logs', 'report_aggregates',
+  };
+
+  static const _clubScoped = {
+    'donation_campaigns', 'events', 'projects', 'news', 'announcements', 'club_members', 'users',
+  };
+
   @override
   bool get isSample => false;
 
@@ -41,7 +56,18 @@ class FirebaseAdminRepository implements AdminRepository {
     String collection, {
     String? orderBy,
   }) async {
+    if (clubId != 'default' && _legacyOnly.contains(collection)) return const [];
     Query<Map<String, dynamic>> q = _db.collection(collection);
+    if (_clubScoped.contains(collection)) {
+      // where + orderBy birleşik indeks gerektirir; bu yüzden sıralama istemci tarafında yapılır.
+      final snap = await q.where('clubId', isEqualTo: clubId).limit(_limit).get();
+      final docs = [...snap.docs];
+      if (orderBy != null) {
+        int ms(Object? v) => v is Timestamp ? v.millisecondsSinceEpoch : 0;
+        docs.sort((a, b) => ms(b.data()[orderBy]).compareTo(ms(a.data()[orderBy])));
+      }
+      return docs;
+    }
     if (orderBy != null) q = q.orderBy(orderBy, descending: true);
     final snap = await q.limit(_limit).get();
     return snap.docs;
@@ -122,6 +148,7 @@ class FirebaseAdminRepository implements AdminRepository {
     final col = _db.collection('donation_campaigns');
     // `verifiedTotalMinor` / `donorCount` istemciden ASLA güncellenmez.
     final fields = <String, Object?>{
+      'clubId': clubId,
       'title': c.title,
       'description': c.description,
       'category': c.category.wireName,
@@ -187,6 +214,7 @@ class FirebaseAdminRepository implements AdminRepository {
     final col = _db.collection('events');
     // Sayaçlar (`reservedCount`, `confirmedCount`) yalnızca Functions'ındır.
     final fields = <String, Object?>{
+      'clubId': clubId,
       'title': e.title,
       'description': e.description,
       'program': e.program,
@@ -245,6 +273,7 @@ class FirebaseAdminRepository implements AdminRepository {
   Future<void> saveProject(Project p) async {
     final col = _db.collection('projects');
     final fields = <String, Object?>{
+      'clubId': clubId,
       'title': p.title,
       'description': p.description,
       'leadName': p.leadName,
@@ -295,6 +324,7 @@ class FirebaseAdminRepository implements AdminRepository {
   Future<void> saveNews(NewsItem n) async {
     final col = _db.collection(_newsCollection(n.kind));
     final fields = <String, Object?>{
+      'clubId': clubId,
       'title': n.title,
       'body': n.body,
       'category': n.category,
@@ -349,6 +379,7 @@ class FirebaseAdminRepository implements AdminRepository {
     final names = await _userNames();
     final snap = await _db
         .collection('club_members')
+        .where('clubId', isEqualTo: clubId)
         .where('status', isEqualTo: 'active')
         .limit(_limit)
         .get();

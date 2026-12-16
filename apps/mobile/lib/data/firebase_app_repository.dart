@@ -52,9 +52,32 @@ class FirebaseAppRepository implements AppRepository {
 
   // ------------------------------------------------------------------ içerik
 
+  /// Kullanıcının kulübü (`users/{uid}.clubId`); ziyaretçi veya kulübü olmayan kullanıcı için eski
+  /// (varsayılan) kulüp. İçerik bu değere göre filtrelenir.
+  String? _clubCache;
+  Future<String> _clubId() async {
+    final cached = _clubCache;
+    if (cached != null) return cached;
+    var id = 'default';
+    if (_auth.currentUser != null) {
+      try {
+        final u = await _db.collection('users').doc(_uid).get();
+        final v = u.data()?['clubId'];
+        if (v is String && v.isNotEmpty) id = v;
+      } on FirebaseException {
+        // okunamazsa varsayılan kulüp
+      }
+    }
+    return _clubCache = id;
+  }
+
   @override
   Future<List<Campaign>> campaigns() async {
-    final s = await _db.collection('donation_campaigns').where('status', whereIn: ['active', 'completed']).get();
+    final s = await _db
+        .collection('donation_campaigns')
+        .where('status', whereIn: ['active', 'completed'])
+        .where('clubId', isEqualTo: await _clubId())
+        .get();
     return [
       for (final d in s.docs)
         Campaign(
@@ -70,7 +93,11 @@ class FirebaseAppRepository implements AppRepository {
 
   @override
   Future<List<EventItem>> events() async {
-    final s = await _db.collection('events').where('status', isEqualTo: 'published').get();
+    final s = await _db
+        .collection('events')
+        .where('status', isEqualTo: 'published')
+        .where('clubId', isEqualTo: await _clubId())
+        .get();
     final mine = _auth.currentUser == null ? <String, RegistrationStatus>{} : await _myRegistrationStatuses();
     final list = [
       for (final d in s.docs)
@@ -94,7 +121,11 @@ class FirebaseAppRepository implements AppRepository {
 
   @override
   Future<List<Project>> projects() async {
-    final s = await _db.collection('projects').where('status', whereIn: ['ongoing', 'completed']).get();
+    final s = await _db
+        .collection('projects')
+        .where('status', whereIn: ['ongoing', 'completed'])
+        .where('clubId', isEqualTo: await _clubId())
+        .get();
     return [
       for (final d in s.docs)
         Project(
@@ -108,7 +139,11 @@ class FirebaseAppRepository implements AppRepository {
 
   @override
   Future<List<NewsItem>> news() async {
-    final s = await _db.collection('news').where('published', isEqualTo: true).get();
+    final s = await _db
+        .collection('news')
+        .where('published', isEqualTo: true)
+        .where('clubId', isEqualTo: await _clubId())
+        .get();
     final list = [
       for (final d in s.docs)
         NewsItem(
@@ -157,6 +192,7 @@ class FirebaseAppRepository implements AppRepository {
 
   @override
   Future<UserProfile?> signIn(String email, String password) async {
+    _clubCache = null;
     try {
       final c = await _auth.signInWithEmailAndPassword(email: email, password: password);
       return await _profileOf(c.user!);
@@ -167,6 +203,7 @@ class FirebaseAppRepository implements AppRepository {
 
   @override
   Future<UserProfile> register(String name, String email, String password) async {
+    _clubCache = null;
     final c = await _auth.createUserWithEmailAndPassword(email: email, password: password);
     final u = c.user!;
     await u.updateDisplayName(name);
@@ -181,7 +218,10 @@ class FirebaseAppRepository implements AppRepository {
   }
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() {
+    _clubCache = null;
+    return _auth.signOut();
+  }
 
   // ------------------------------------------------------------------ bağış ve ödeme
 
@@ -358,6 +398,8 @@ class FirebaseAppRepository implements AppRepository {
   @override
   Future<ClubInfo> createClub({required String districtNo, required String city, required String name}) async {
     final out = await _call('createClub', {'districtNo': districtNo, 'city': city, 'name': name});
+    await _auth.currentUser?.getIdToken(true); // yeni rol ve clubId claim'leri
+    _clubCache = null;
     final club = await _db.collection('clubs').doc(out['clubId'] as String).get();
     return _clubFrom(club.id, club.data() ?? {});
   }
@@ -365,6 +407,8 @@ class FirebaseAppRepository implements AppRepository {
   @override
   Future<ClubInfo> joinClub(String clubId) async {
     await _call('joinClub', {'clubId': clubId});
+    await _auth.currentUser?.getIdToken(true); // yeni clubId claim'i
+    _clubCache = null;
     final club = await _db.collection('clubs').doc(clubId).get();
     return _clubFrom(club.id, club.data() ?? {});
   }

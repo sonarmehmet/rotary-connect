@@ -45,7 +45,7 @@ function memberDoc(userId: string, status: MemberDoc["status"], memberNo: string
   return { userId, memberNo, status, requestedAtMs: NOW - DAY, joinedAtMs: null, approvedBy: null };
 }
 
-function adminSetup(roles: Record<string, Role>, members: Record<string, MemberDoc>) {
+function adminSetup(roles: Record<string, Role>, members: Record<string, MemberDoc>, clubs: Record<string, string> = {}) {
   const audit: AuditEntry[] = [];
   const claims = { ...roles };
   const docs = { ...members };
@@ -57,6 +57,7 @@ function adminSetup(roles: Record<string, Role>, members: Record<string, MemberD
     getUserRole: async (u) => claims[u] ?? null,
     setUserRole: async (u, r) => void (claims[u] = r),
     countUsersWithRole: async (r) => Object.values(claims).filter((x) => x === r).length,
+    getUserClub: async (u) => clubs[u] ?? "default",
   };
   const deps = {
     store: { run: async <T>(fn: (t: AdminTx) => Promise<T>) => fn(tx) },
@@ -564,5 +565,47 @@ describe("cancelDue", () => {
     expect(await failure(cancelDueHandler(setup(0, true).deps, FIN, body))).toBe("failed-precondition:already_cancelled");
     expect(await failure(cancelDueHandler(setup(0).deps, FIN, { ...body, dueId: "yok" }))).toBe("not-found:due_not_found");
     expect(await failure(cancelDueHandler(setup(0).deps, FIN, { ...body, reason: "kısa" }))).toBe("invalid-argument:invalid_reason");
+  });
+});
+
+describe("kulüp ayrımı", () => {
+  const ADMIN_A = { uid: "adminA", token: { role: "system_admin", clubId: "2430-gaziantep-alleben" } };
+
+  it("başka kulübün kullanıcısına rol atanamaz ve üyelik onaylanamaz/sonlandırılamaz", async () => {
+    const s = adminSetup(
+      { u1: "registered_user", m1: "registered_user", adminA: "system_admin", other: "system_admin" },
+      { m1: memberDoc("m1", "pending") },
+      { u1: "2430-gaziantep-kavaklik", m1: "2430-gaziantep-kavaklik", adminA: "2430-gaziantep-alleben" },
+    );
+    expect(await failure(assignRoleHandler(s.deps, ADMIN_A, { userId: "u1", role: "content_manager" }))).toBe("not-found:user_not_found");
+    expect(await failure(approveMembershipHandler(s.deps, ADMIN_A, { memberId: "m1", memberNo: "1" }))).toBe("not-found:user_not_found");
+    expect(await failure(endMembershipHandler(s.deps, ADMIN_A, { memberId: "m1", to: "resigned" }))).toBe("not-found:user_not_found");
+    expect(s.claims["u1"]).toBe("registered_user");
+    expect(s.audit).toHaveLength(0);
+  });
+
+  it("kendi kulübünde işlem yapabilir; claim'siz eski yönetici varsayılan kulüptedir", async () => {
+    const s = adminSetup(
+      { u1: "registered_user", u2: "registered_user", other: "system_admin" },
+      {},
+      { u1: "2430-gaziantep-alleben" },
+    );
+    expect(await assignRoleHandler(s.deps, ADMIN_A, { userId: "u1", role: "content_manager" })).toEqual({ userId: "u1", role: "content_manager" });
+    // eski yönetici (claim yok) → varsayılan kulüp; u1 başka kulüpte → görünmez
+    expect(await failure(assignRoleHandler(s.deps, ADMIN, { userId: "u1", role: "finance_manager" }))).toBe("not-found:user_not_found");
+    expect(await assignRoleHandler(s.deps, ADMIN, { userId: "u2", role: "content_manager" })).toEqual({ userId: "u2", role: "content_manager" });
+  });
+});
+
+describe("para akışı yalnızca varsayılan kulüp", () => {
+  it("yeni kulübün finans yöneticisi aidat/iade/rapor işlemlerine giremez", async () => {
+    const FIN_X = { uid: "finX", token: { role: "finance_manager", clubId: "2430-gaziantep-alleben" } };
+    const s = adminSetup({}, {});
+    const deps = { dues: {} as never, refunds: {} as never, exports: {} as never };
+    expect(await failure(assignDuesHandler(deps.dues, FIN_X, {}))).toBe("permission-denied:club_feature_unavailable");
+    expect(await failure(cancelDueHandler(deps.dues, FIN_X, {}))).toBe("permission-denied:club_feature_unavailable");
+    expect(await failure(issueRefundHandler(deps.refunds, FIN_X, {}))).toBe("permission-denied:club_feature_unavailable");
+    expect(await failure(exportReportHandler(deps.exports, FIN_X, {}))).toBe("permission-denied:club_feature_unavailable");
+    expect(s.audit).toHaveLength(0);
   });
 });

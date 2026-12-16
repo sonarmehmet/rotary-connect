@@ -7,9 +7,9 @@ String roleLabelTr(AppRole role) => switch (role) {
       AppRole.visitor => 'Ziyaretçi',
       AppRole.registeredUser => 'Kayıtlı kullanıcı',
       AppRole.clubMember => 'Kulüp üyesi',
-      AppRole.contentManager => 'İçerik yöneticisi',
-      AppRole.financeManager => 'Mali yönetici',
-      AppRole.systemAdmin => 'Sistem yöneticisi',
+      AppRole.contentManager => 'Sekreter (içerik yöneticisi)',
+      AppRole.financeManager => 'Sayman (mali yönetici)',
+      AppRole.systemAdmin => 'Başkan (kulüp yöneticisi)',
     };
 
 String membershipLabelTr(MembershipStatus s) => switch (s) {
