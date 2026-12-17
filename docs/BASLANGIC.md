@@ -166,9 +166,13 @@ firebase login
 cd C:\Users\ZALMAN\Documents\GitHub\rotary-connect
 firebase use --add            # projeni seç, takma ad: default
 cd functions; npm install; cd ..
+firebase functions:secrets:set IYZICO_API_KEY      # simülasyonda kullanılmaz; değer olarak  yok  yaz
+firebase functions:secrets:set IYZICO_SECRET_KEY    # aynı şekilde  yok
 firebase deploy --only firestore:rules,firestore:indexes,functions
 ```
-✅ Beklenen: "Deploy complete!".
+(İki `secrets:set` komutu, kod bu iki sırrı tanımladığı için deploy'un istediği yer tutuculardır; gerçek iyzico anahtarı gelince aynı komutla güncellenir.
+Deploy sırasında bir API'yi etkinleştirmek için `Y` demen istenebilir; Blaze planı açık olmalı.)
+✅ Beklenen: "Deploy complete!". Bunu ilk kez gerçek projede deniyoruz: hata çıkarsa çıktıyı gönder.
 
 ### 5.3 Eski veri varsa (daha önce Firebase'e veri girdiysen) — BİR KEZ
 ```powershell
