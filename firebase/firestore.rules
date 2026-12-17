@@ -173,12 +173,42 @@ service cloud.firestore {
       allow create: if isContent() && stampedMine()
         && request.resource.data.get('reservedCount', 0) == 0
         && request.resource.data.get('confirmedCount', 0) == 0;
-      allow update: if isContent() && inClub(resource.data) && stampedMine() && unchanged('reservedCount') && unchanged('confirmedCount');
+      allow update: if (isContent() && inClub(resource.data) && stampedMine() && unchanged('reservedCount') && unchanged('confirmedCount'))
+        // Spark: kontenjan sayacı, aynı batch'teki kayıt belgesiyle birebir eşleşirse ±1 değişir.
+        || (spark() && signedIn() && onlyKeys(['confirmedCount']) && resource.data.status == 'published'
+          && (
+            // kayıt: sayaç +1, kapasite aşılmaz, son kayıt zamanı geçmemiş, kayıt 'confirmed' olur
+            (request.resource.data.confirmedCount == resource.data.get('confirmedCount', 0) + 1
+              && request.resource.data.confirmedCount + resource.data.get('reservedCount', 0) <= resource.data.capacity
+              && request.time < resource.data.registrationDeadline
+              && getAfter(/databases/$(database)/documents/event_registrations/$(request.auth.uid + '_' + id)).data.status == 'confirmed'
+              && getAfter(/databases/$(database)/documents/event_registrations/$(request.auth.uid + '_' + id)).data.eventId == id)
+            // iptal: sayaç -1 (0'ın altına inmez), kayıt 'cancelled' olur ve öncesinde 'confirmed' idi
+            || (request.resource.data.confirmedCount == resource.data.get('confirmedCount', 0) - 1
+              && request.resource.data.confirmedCount >= 0
+              && get(/databases/$(database)/documents/event_registrations/$(request.auth.uid + '_' + id)).data.status == 'confirmed'
+              && getAfter(/databases/$(database)/documents/event_registrations/$(request.auth.uid + '_' + id)).data.status == 'cancelled')
+          ));
       allow delete: if false;
     }
     match /event_registrations/{id} {
-      allow read: if isOwner(resource.data.get('userId', '')) || ((isContent() || isFinance()) && legacyClub());
-      allow write: if false;
+      allow read: if isOwner(resource.data.get('userId', '')) || ((isContent() || isFinance()) && inClub(resource.data));
+      // Spark: kayıt belge kimliği `{uid}_{eventId}`; yalnızca kendi adına, yalnızca kendi kaydını iptal eder.
+      allow create: if spark() && signedIn() && id == request.auth.uid + '_' + request.resource.data.eventId
+        && request.resource.data.keys().hasOnly(['userId', 'eventId', 'status', 'participant', 'createdAt', 'clubId', 'simulatedPaid', 'amountMinor'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'confirmed'
+        && request.resource.data.createdAt == request.time
+        && getAfter(/databases/$(database)/documents/events/$(request.resource.data.eventId)).data.get('confirmedCount', 0)
+            == get(/databases/$(database)/documents/events/$(request.resource.data.eventId)).data.get('confirmedCount', 0) + 1;
+      allow update: if spark() && isOwner(resource.data.userId)
+        && onlyKeys(['status', 'createdAt', 'simulatedPaid', 'amountMinor'])
+        && ((resource.data.status == 'confirmed' && request.resource.data.status == 'cancelled')
+          || (resource.data.status == 'cancelled' && request.resource.data.status == 'confirmed'
+              && request.resource.data.createdAt == request.time
+              && getAfter(/databases/$(database)/documents/events/$(resource.data.eventId)).data.get('confirmedCount', 0)
+                  == get(/databases/$(database)/documents/events/$(resource.data.eventId)).data.get('confirmedCount', 0) + 1));
+      allow delete: if false;
     }
 
     // ---------- İçerik ----------

@@ -221,3 +221,70 @@ describe("Spark modu", () => {
     await assertFails(setDoc(doc(db, "donations/d4"), { ...donation, userId: "baskasi" }));
   });
 });
+
+describe("Spark: etkinlik kaydı", () => {
+  const CLUB = "2430-gaziantep-alleben";
+  const plain = (uid) => env.authenticatedContext(uid).firestore();
+  const future = new Date(Date.now() + 7 * 864e5);
+  const ev = (over = {}) => ({ status: "published", clubId: CLUB, capacity: 2, confirmedCount: 0, reservedCount: 0, registrationDeadline: future, feeMinor: 0, ...over });
+  const reg = (uid, eventId) => ({ userId: uid, eventId, status: "confirmed", participant: { name: "A" }, createdAt: serverTimestamp(), clubId: CLUB });
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "app_settings/public"), { sparkMode: true });
+      await setDoc(doc(db, "events/e1"), ev());
+      await setDoc(doc(db, "events/full"), ev({ capacity: 1, confirmedCount: 1 }));
+      await setDoc(doc(db, "events/late"), ev({ registrationDeadline: new Date(Date.now() - 864e5) }));
+    });
+  });
+
+  it("kayıt: sayaç +1 ve kayıt belgesi birlikte; kapasite ve son tarih zorunlu", async () => {
+    const db = plain("u1");
+    const ok = writeBatch(db);
+    ok.set(doc(db, "event_registrations/u1_e1"), reg("u1", "e1"));
+    ok.update(doc(db, "events/e1"), { confirmedCount: 1 });
+    await assertSucceeds(ok.commit());
+
+    const full = writeBatch(db);
+    full.set(doc(db, "event_registrations/u1_full"), reg("u1", "full"));
+    full.update(doc(db, "events/full"), { confirmedCount: 2 });
+    await assertFails(full.commit());
+
+    const late = writeBatch(db);
+    late.set(doc(db, "event_registrations/u1_late"), reg("u1", "late"));
+    late.update(doc(db, "events/late"), { confirmedCount: 1 });
+    await assertFails(late.commit());
+  });
+
+  it("sayacı kayıtsız artırma, başkası adına kayıt ve çift sayım reddedilir", async () => {
+    const db = plain("u2");
+    await assertFails(updateDoc(doc(db, "events/e1"), { confirmedCount: 1 })); // kayıt belgesi yok
+    const other = writeBatch(db);
+    other.set(doc(db, "event_registrations/u1_e1"), reg("u1", "e1")); // başkası adına
+    other.update(doc(db, "events/e1"), { confirmedCount: 1 });
+    await assertFails(other.commit());
+    const dbl = writeBatch(db);
+    dbl.set(doc(db, "event_registrations/u2_e1"), reg("u2", "e1"));
+    dbl.update(doc(db, "events/e1"), { confirmedCount: 2 }); // +2
+    await assertFails(dbl.commit());
+  });
+
+  it("iptal: kayıt cancelled, sayaç -1; yeniden kayıt mümkün", async () => {
+    const db = plain("u1");
+    const r = writeBatch(db);
+    r.set(doc(db, "event_registrations/u1_e1"), reg("u1", "e1"));
+    r.update(doc(db, "events/e1"), { confirmedCount: 1 });
+    await r.commit();
+
+    const cancel = writeBatch(db);
+    cancel.update(doc(db, "event_registrations/u1_e1"), { status: "cancelled" });
+    cancel.update(doc(db, "events/e1"), { confirmedCount: 0 });
+    await assertSucceeds(cancel.commit());
+
+    const again = writeBatch(db);
+    again.update(doc(db, "event_registrations/u1_e1"), { status: "confirmed", createdAt: serverTimestamp() });
+    again.update(doc(db, "events/e1"), { confirmedCount: 1 });
+    await assertSucceeds(again.commit());
+  });
+});
