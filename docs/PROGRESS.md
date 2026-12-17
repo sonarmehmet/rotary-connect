@@ -170,3 +170,7 @@ Yazıldı (`apps/admin_web/lib`): `core/` (biçim/İstanbul saati, Türkçe aram
 ## Doğrulama (2026-12-17) — GitHub Actions CI
 - CI yeşil (commit 3524f82): shared 15, mobile 30, admin_web 85 Flutter testi, `flutter analyze` temiz; backend 270 vitest; Firestore kuralları emülatörü 11 test; emülatörde callable duman testi. Artık "DOĞRULANMADI" notları bu kapsam için geçerli değildir; yeni ekranların GÖRSEL kalitesi ve gerçek Firebase bağlantısı hâlâ elle denenmelidir.
 - Ücretsiz demo: `.github/workflows/pages.yml` (GitHub Pages, örnek veri).
+
+## 2026-12-17 — Ücretsiz Spark modu
+- Kurallar (rol/kulüp users belgesinden, istemci kulüp/üyelik/rol/simülasyon bağışı yazımı, `sparkMode` kapısı) + 17 emülatör kural testi (CI yeşil). Mobil `SparkCalls`, panel `SparkCallableClient` (`--dart-define=SPARK=true`). Plan: `docs/UCRETSIZ_PLAN.md`.
+- Spark'ta yok: etkinlik kaydı, aidat, iade, rapor, duyuru bildirimi, KVKK silme, gerçek ödeme. Spark istemci kodunun GERÇEK Firebase'e karşı çalışması elle denenmedi (kurallar test edildi, Dart katmanı yalnızca derleme/analiz).

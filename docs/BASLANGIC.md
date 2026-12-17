@@ -8,7 +8,8 @@ Bu rehber sıfırdan başlayan biri için yazıldı (Windows 10/11, PowerShell).
 |---|---|---|---|
 | 1. Sahte veriyle çalıştır | Uygulamayı ve paneli bilgisayarında dene | ~1 saat (ilk kurulumla) | Hayır |
 | 2. Yerel emülatör | Gerçek sunucu mantığını bilgisayarında dene | ~30 dk | Hayır (ücretsiz) |
-| 3. Gerçek Firebase | İnternette yayınla | ~2 saat | Evet (Blaze planı + kart) |
+| 3. Gerçek Firebase — ÜCRETSİZ (Spark) | İnternette yayınla, Functions'sız | ~1 saat | Evet (kart YOK), bkz. 5S |
+| 3b. Gerçek Firebase — tam özellik | Aidat, etkinlik kaydı, rapor vb. | ~2 saat | Evet (Blaze planı + kart) |
 
 > **ÜCRETSİZ yol:** Seviye 1 ve 2 tamamen ücretsizdir. Firebase'in ücretsiz (Spark) planı Cloud Functions'ı
 > desteklemez; bu uygulamanın güvenliği (ödeme, rol, kulüp ayrımı) Functions'a dayandığı için **ortak/kalıcı veriyle
@@ -207,6 +208,32 @@ mobil için `FIREBASE_AUTH_DOMAIN` gerekmez). Play Store/App Store için ayrınt
 
 > Önemli: Mobil Firebase bağlantısı için Android'e Firebase'de ayrıca Android uygulaması eklemek (`google-services.json`)
 > gerekebilir; `docs/YAYIN.md` bölüm 3'ü izle. Bu adım gerçek cihazda ilk kez deneniyor olacak, hata çıkarsa gönder.
+
+## 5S. ÜCRETSİZ gerçek kurulum (Spark, kart YOK, Functions YOK)
+Önce `docs/UCRETSIZ_PLAN.md` dosyasını oku (neler çalışır / çalışmaz). Adımlar:
+1. Firebase konsolunda proje aç, **Blaze'e GEÇME** (Spark kalsın). Authentication → E-posta/Parola, Firestore → Production, `eur3`.
+2. Kurallar (Functions yüklenmez):
+```powershell
+npm install -g firebase-tools
+firebase login
+cd C:\Users\ZALMAN\Documents\GitHub\rotary-connect
+firebase use --add
+firebase deploy --only firestore:rules,firestore:indexes
+```
+3. Firestore konsolu → **Koleksiyon başlat** `app_settings` → Belge kimliği `public` → alan `sparkMode`, tür **boolean**, değer **true**.
+4. Paneli derle ve ücretsiz Hosting'e yükle (`SPARK=true` ekli):
+```powershell
+cd apps\admin_web
+flutter build web --release -t lib/main_firebase.dart --dart-define=SPARK=true ^
+  --dart-define=FIREBASE_API_KEY=... --dart-define=FIREBASE_APP_ID=... ^
+  --dart-define=FIREBASE_PROJECT_ID=... --dart-define=FIREBASE_AUTH_DOMAIN=... --dart-define=FIREBASE_SENDER_ID=...
+cd ..\..
+firebase deploy --only hosting
+```
+5. Mobil: aynı değerlerle `flutter run -t lib/main_firebase.dart --dart-define=SPARK=true ...` (veya `flutter build apk`).
+6. **İlk yönetici:** mobilde kayıt ol → Profil → Kulübüm → **Yeni kulüp aç**. Kulübü açan otomatik başkan olur; çıkış-giriş yap,
+   aynı hesapla panele gir. `tools/set_role.js` GEREKMEZ.
+7. Kampanya/etkinlik/haber ekle (panel), mobilde gör; üyeler "Üyelik talebi" gönderir, panelden onayla.
 
 ## 6. İlk kulübü kur ve kullanıma başla
 1. Panele **başkan** (system_admin) olarak gir.

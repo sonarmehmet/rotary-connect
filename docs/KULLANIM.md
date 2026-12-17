@@ -43,3 +43,6 @@ Rotary görev adları: Başkan = kulüp yöneticisi, Sekreter = içerik yönetic
 
 ## Güvenlik notları
 Tutarlar kuruş cinsinden tutulur; istemci mali veri yazamaz; tüm yazmalar sunucu fonksiyonlarından geçer.
+
+## Ücretsiz mod notu
+Spark (ücretsiz) modda etkinlik kaydı, aidat, iade, rapor ve duyuru bildirimi çalışmaz; ayrıntı: `docs/UCRETSIZ_PLAN.md`.
