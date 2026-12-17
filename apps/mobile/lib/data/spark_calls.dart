@@ -6,8 +6,9 @@ import 'app_exception.dart';
 /// ÜCRETSİZ (Spark) mod: Cloud Functions olmadan, aynı "callable" sözleşmesini doğrudan Firestore
 /// yazımlarıyla karşılar. Güvenliği Firestore KURALLARI sağlar (`firebase/firestore.rules`, yalnızca
 /// `app_settings/public.sparkMode == true` iken açılır; kural testleri `tests/rules`).
-/// Kapsam: kulüp aç/katıl, üyelik talebi, SİMÜLASYON bağışı. Etkinlik kaydı, aidat ödemesi ve KVKK silme
-/// talebi için sunucu (Functions/Blaze) gerekir; bunlar `spark_unavailable` hatası verir.
+/// Kapsam: kulüp aç/katıl, üyelik talebi, SİMÜLASYON bağışı, etkinlik kaydı/iptali (bekleme listesi yok; ücretli
+/// etkinlikte ödeme SİMÜLE edilir). Aidat ödemesi ve KVKK silme talebi için sunucu (Functions/Blaze) gerekir;
+/// bunlar `spark_unavailable` hatası verir.
 class SparkCalls {
   SparkCalls(this._db, this._auth);
 
@@ -31,6 +32,10 @@ class SparkCalls {
           return await _requestMembership();
         case 'startDonation':
           return await _donate(data);
+        case 'reserveEventSpot':
+          return await _registerEvent(data);
+        case 'cancelRegistration':
+          return await _cancelRegistration(data);
         default:
           throw const AppException('unimplemented', reason: 'spark_unavailable');
       }
@@ -171,5 +176,70 @@ class SparkCalls {
     }
     await batch.commit();
     return {'paymentId': donationRef.id, 'simulated': true, 'status': 'succeeded'};
+  }
+
+  Future<Map<String, Object?>> _registerEvent(Map<String, Object?> d) async {
+    final uid = _uid;
+    final eventId = '${d['eventId']}';
+    final eRef = _db.collection('events').doc(eventId);
+    final e = (await eRef.get()).data();
+    if (e == null || e['status'] != 'published') {
+      throw const AppException('failed-precondition', reason: 'event_not_open');
+    }
+    final deadline = e['registrationDeadline'];
+    if (deadline is Timestamp && deadline.toDate().isBefore(DateTime.now())) {
+      throw const AppException('failed-precondition', reason: 'deadline_passed');
+    }
+    final confirmed = ((e['confirmedCount'] as num?) ?? 0).toInt();
+    final reserved = ((e['reservedCount'] as num?) ?? 0).toInt();
+    final capacity = ((e['capacity'] as num?) ?? 0).toInt();
+    if (confirmed + reserved + 1 > capacity) {
+      throw const AppException('failed-precondition', reason: 'sold_out');
+    }
+    final rRef = _db.collection('event_registrations').doc('${uid}_$eventId');
+    final existing = await rRef.get();
+    final fee = ((e['feeMinor'] as num?) ?? 0).toInt();
+    final batch = _db.batch();
+    if (existing.exists) {
+      if (existing.data()?['status'] != 'cancelled') {
+        throw const AppException('already-exists', reason: 'already_registered');
+      }
+      batch.update(rRef, {'status': 'confirmed', 'createdAt': FieldValue.serverTimestamp()});
+    } else {
+      final p = (d['participant'] as Map?) ?? const {};
+      batch.set(rRef, {
+        'userId': uid,
+        'eventId': eventId,
+        'status': 'confirmed',
+        'participant': {'name': '${p['name'] ?? ''}', 'email': '${p['email'] ?? ''}'},
+        'createdAt': FieldValue.serverTimestamp(),
+        'clubId': '${e['clubId'] ?? 'default'}',
+        if (fee > 0) 'simulatedPaid': true,
+        if (fee > 0) 'amountMinor': fee,
+      });
+    }
+    batch.update(eRef, {'confirmedCount': confirmed + 1});
+    await batch.commit();
+    return {'registrationId': rRef.id, 'status': 'confirmed'};
+  }
+
+  Future<Map<String, Object?>> _cancelRegistration(Map<String, Object?> d) async {
+    final uid = _uid;
+    final id = '${d['registrationId']}';
+    final rRef = _db.collection('event_registrations').doc(id);
+    final r = (await rRef.get()).data();
+    if (r == null || r['userId'] != uid) {
+      throw const AppException('not-found', reason: 'registration_not_found');
+    }
+    if (r['status'] != 'confirmed') {
+      throw const AppException('failed-precondition', reason: 'not_cancellable');
+    }
+    final eRef = _db.collection('events').doc('${r['eventId']}');
+    final confirmed = ((((await eRef.get()).data() ?? {})['confirmedCount'] as num?) ?? 0).toInt();
+    final batch = _db.batch();
+    batch.update(rRef, {'status': 'cancelled'});
+    batch.update(eRef, {'confirmedCount': confirmed > 0 ? confirmed - 1 : 0});
+    await batch.commit();
+    return {'registrationId': id, 'status': 'cancelled'};
   }
 }

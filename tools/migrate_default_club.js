@@ -15,7 +15,7 @@ const args = process.argv.slice(2);
 const dry = args.includes("--dry-run");
 const pi = args.indexOf("--project");
 const projectId = pi >= 0 ? args[pi + 1] : undefined;
-const COLLECTIONS = ["donation_campaigns", "events", "projects", "news", "announcements", "club_members", "users"];
+const COLLECTIONS = ["donation_campaigns", "events", "projects", "news", "announcements", "club_members", "users", "event_registrations"];
 
 (async () => {
   initializeApp(projectId ? { projectId } : undefined);

@@ -19,10 +19,11 @@ Bu yüzden iki çalışma modu var:
 - **Üyelik talebi → yönetici onayı / askıya alma**
 - **Etkinlik, proje, haber, duyuru, kampanya yönetimi** (yönetici panelinden) ve mobilde görüntüleme, kulübe göre ayrı
 - **Simülasyon bağışı**, kampanya toplamı, makbuz ve "Bağışlarım"
+- **Etkinlik kaydı ve iptali** (kontenjan ve son kayıt tarihi kurallarla zorunlu; ücretli etkinlikte ödeme SİMÜLE)
 - Takvime ekle
 
 ## Spark modunda OLMAYANLAR (sunucu gerekir)
-- Etkinlik **kaydı/kontenjan/ücret/bekleme listesi** (yarış durumlarını sunucu transaction'ı çözer)
+- Etkinlik **bekleme listesi** ve gerçek ücret tahsilatı
 - **Aidat** atama/ödeme, **iade**, **rapor dışa aktarma**, manuel ödeme
 - Toplu **duyuru bildirimi**, KVKK **silme talebi** işlemi
 - Gerçek ödeme (iyzico)

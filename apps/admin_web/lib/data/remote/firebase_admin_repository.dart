@@ -40,11 +40,11 @@ class FirebaseAdminRepository implements AdminRepository {
 
   /// Henüz kulübe göre ayrılmamış veri (para akışı, kayıtlar, denetim): yalnızca varsayılan kulüp görür.
   static const _legacyOnly = {
-    'membership_dues', 'payments', 'donations', 'refunds', 'event_registrations', 'audit_logs', 'report_aggregates',
+    'membership_dues', 'payments', 'donations', 'refunds', 'audit_logs', 'report_aggregates',
   };
 
   static const _clubScoped = {
-    'donation_campaigns', 'events', 'projects', 'news', 'announcements', 'club_members', 'users',
+    'donation_campaigns', 'events', 'projects', 'news', 'announcements', 'club_members', 'users', 'event_registrations',
   };
 
   @override
