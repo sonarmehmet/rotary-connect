@@ -22,7 +22,8 @@ service cloud.firestore {
     }
     function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
-    // Rütbe sırası (yüksek = üst): system_admin (bölge/üst yönetici) > club_president (başkan) >
+    // Rütbe sırası (yüksek = üst): system_admin (bölge/üst yönetici) > honorary_president (onursal başkan; yalnızca
+    // ONUR rütbesi, üye yetkisi, başkan verir) > club_president (başkan) >
     // content_manager (sekreter) = finance_manager (sayman) > club_member > registered_user.
     function isSystemAdmin() { return role() == 'system_admin'; }
     function isPresident() { return role() == 'club_president'; }
@@ -77,10 +78,10 @@ service cloud.firestore {
           && resource.data.get('clubId', 'default') == myClub()
           && onlyKeys(['role'])
           && ((isSystemAdmin()
-                && request.resource.data.role in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'club_president', 'system_admin'])
+                && request.resource.data.role in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'honorary_president', 'club_president', 'system_admin'])
               || (isPresident()
-                && request.resource.data.role in ['registered_user', 'club_member', 'content_manager', 'finance_manager']
-                && resource.data.get('role', 'registered_user') in ['registered_user', 'club_member', 'content_manager', 'finance_manager'])));
+                && request.resource.data.role in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'honorary_president']
+                && resource.data.get('role', 'registered_user') in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'honorary_president'])));
       allow delete: if false; // hesap silme Functions üzerinden (KVKK süreci)
     }
 

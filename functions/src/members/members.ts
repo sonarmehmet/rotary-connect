@@ -47,7 +47,7 @@ export function approveMembership(
     throw new DomainError("invalid-argument", "Üye numarası gerekli", "member_no_required");
   }
   const current = parseRole(currentRole);
-  const staff: readonly Role[] = ["content_manager", "finance_manager", "club_president", "system_admin"];
+  const staff: readonly Role[] = ["content_manager", "finance_manager", "club_president", "honorary_president", "system_admin"];
   return {
     member: { ...member, status: "active", memberNo: memberNo.trim(), joinedAtMs: nowMs, approvedBy: actorId },
     newRole: staff.includes(current) ? current : "club_member",
@@ -66,7 +66,7 @@ export function endMembership(
     throw new DomainError("failed-precondition", "Yalnızca aktif üyelik sonlandırılabilir", "not_active");
   }
   const current = parseRole(currentRole);
-  const staff: readonly Role[] = ["content_manager", "finance_manager", "club_president", "system_admin"];
+  const staff: readonly Role[] = ["content_manager", "finance_manager", "club_president", "honorary_president", "system_admin"];
   return { member: { ...member, status: to }, newRole: staff.includes(current) ? current : "registered_user" };
 }
 

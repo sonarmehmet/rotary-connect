@@ -8,6 +8,7 @@ enum AppRole {
   contentManager('content_manager'),
   financeManager('finance_manager'),
   clubPresident('club_president'),
+  honoraryPresident('honorary_president'),
   systemAdmin('system_admin');
 
   const AppRole(this.wireName);
@@ -22,6 +23,7 @@ enum AppRole {
         AppRole.contentManager => 40,
         AppRole.financeManager => 40,
         AppRole.clubPresident => 70,
+        AppRole.honoraryPresident => 80,
         AppRole.systemAdmin => 100,
       };
 
@@ -30,7 +32,9 @@ enum AppRole {
   bool canAssign(AppRole targetCurrent, AppRole newRole) {
     if (this == AppRole.systemAdmin) return true;
     if (this == AppRole.clubPresident) {
-      return newRole.rank < rank && targetCurrent.rank < rank;
+      // İstisna: onursal başkan yalnızca ONUR rütbesidir (üye yetkisi); onu da başkan verir/geri alır.
+      bool ok(AppRole r) => r.rank < rank || r == AppRole.honoraryPresident;
+      return ok(newRole) && ok(targetCurrent);
     }
     return false;
   }
@@ -41,6 +45,7 @@ enum AppRole {
           AppRole.registeredUser,
           AppRole.contentManager,
           AppRole.financeManager,
+          AppRole.honoraryPresident,
           AppRole.clubPresident,
           AppRole.systemAdmin,
         ])
@@ -110,6 +115,8 @@ final Map<AppRole, Set<Permission>> rolePermissions = {
     Permission.viewFinancialReports,
     Permission.exportFinancialData,
   },
+  // Onursal başkan: yalnızca onur rütbesi; izinleri kulüp üyesiyle aynı (yönetim yetkisi yok).
+  AppRole.honoraryPresident: _memberPerms,
   AppRole.clubPresident: {
     ..._memberPerms,
     Permission.manageContent,

@@ -314,6 +314,15 @@ describe("Spark: rütbe sırası", () => {
     await assertFails(updateDoc(doc(db, "users/top"), { role: "registered_user" }));
   });
 
+  it("başkan onursal başkan (onur rütbesi) verir ve geri alır; onursal başkan rol veremez", async () => {
+    await assertSucceeds(updateDoc(doc(plain("pres"), "users/u1"), { role: "honorary_president" }));
+    await assertSucceeds(updateDoc(doc(plain("pres"), "users/u1"), { role: "registered_user" }));
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "users/hon"), { role: "honorary_president", clubId: CLUB });
+    });
+    await assertFails(updateDoc(doc(plain("hon"), "users/u1"), { role: "content_manager" }));
+  });
+
   it("üst yönetici başkan atayabilir; sekreter hiçbir rol veremez", async () => {
     await assertSucceeds(updateDoc(doc(plain("top"), "users/u1"), { role: "club_president" }));
     await assertFails(updateDoc(doc(plain("sec"), "users/u1"), { role: "registered_user" }));

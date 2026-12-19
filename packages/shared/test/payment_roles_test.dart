@@ -55,7 +55,8 @@ void main() {
     });
 
     test('rütbe sırası: üst yönetici > başkan > sekreter = sayman > üye > kayıtlı > ziyaretçi', () {
-      expect(AppRole.systemAdmin.rank, greaterThan(AppRole.clubPresident.rank));
+      expect(AppRole.systemAdmin.rank, greaterThan(AppRole.honoraryPresident.rank));
+      expect(AppRole.honoraryPresident.rank, greaterThan(AppRole.clubPresident.rank));
       expect(AppRole.clubPresident.rank, greaterThan(AppRole.contentManager.rank));
       expect(AppRole.contentManager.rank, AppRole.financeManager.rank);
       expect(AppRole.financeManager.rank, greaterThan(AppRole.clubMember.rank));
@@ -72,7 +73,16 @@ void main() {
       expect(p.canAssign(AppRole.clubPresident, AppRole.contentManager), isFalse);
       expect(AppRole.systemAdmin.canAssign(AppRole.registeredUser, AppRole.clubPresident), isTrue);
       expect(AppRole.contentManager.canAssign(AppRole.registeredUser, AppRole.registeredUser), isFalse);
-      expect(p.assignableRoles, [AppRole.registeredUser, AppRole.contentManager, AppRole.financeManager]);
+      expect(p.canAssign(AppRole.registeredUser, AppRole.honoraryPresident), isTrue); // onur rütbesini başkan verir
+      expect(p.canAssign(AppRole.honoraryPresident, AppRole.registeredUser), isTrue);
+      expect(AppRole.honoraryPresident.can(Permission.manageRoles), isFalse);
+      expect(AppRole.honoraryPresident.canAssign(AppRole.registeredUser, AppRole.registeredUser), isFalse);
+      expect(p.assignableRoles, [
+        AppRole.registeredUser,
+        AppRole.contentManager,
+        AppRole.financeManager,
+        AppRole.honoraryPresident,
+      ]);
     });
 
     test('bilinmeyen rol ziyaretçiye düşer', () {

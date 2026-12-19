@@ -66,6 +66,7 @@ export const ASSIGNABLE_ROLES = [
   "registered_user",
   "content_manager",
   "finance_manager",
+  "honorary_president",
   "club_president",
   "system_admin",
 ] as const;

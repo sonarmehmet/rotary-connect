@@ -19,7 +19,8 @@ class RolesPage extends ConsumerWidget {
   /// Rütbe düzeni, üstten alta (sekreter ve sayman aynı düzey). Kulüp üyeliği onayla gelir.
   static const List<(AppRole, String)> ladder = [
     (AppRole.systemAdmin, 'Bölge / üst yönetici: her rütbeyi verir, başkan atar'),
-    (AppRole.clubPresident, 'Başkan: kendinden alt rütbeleri verir, üyelik onaylar'),
+    (AppRole.honoraryPresident, 'Onursal başkan: onur rütbesi (üye yetkisi); başkan verir'),
+    (AppRole.clubPresident, 'Başkan: kendinden alt rütbeleri ve onursal başkanlığı verir, üyelik onaylar'),
     (AppRole.contentManager, 'Sekreter: etkinlik, haber, proje, duyuru'),
     (AppRole.financeManager, 'Sayman: aidat, ödeme, iade, rapor'),
     (AppRole.clubMember, 'Kulüp üyesi (üyelik onayıyla)'),

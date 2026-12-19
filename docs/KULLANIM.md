@@ -1,9 +1,9 @@
 # Rotary Connect — Kullanım Kılavuzu
 
 ## Rütbe sırası
-Üstten alta: **Bölge / üst yönetici (BRT)** → **Başkan** → **Sekreter = Sayman** → **Kulüp üyesi** → **Kayıtlı kullanıcı**.
+Üstten alta: **Bölge / üst yönetici (BRT)** → **Onursal başkan** (onur rütbesi) → **Başkan** → **Sekreter = Sayman** → **Kulüp üyesi** → **Kayıtlı kullanıcı**.
 Kural: bir rütbeyi yalnızca **kendinden daha alt** rütbedeki yönetici verir (başkan; sekreter/sayman/üye/kayıtlı kullanıcı atar).
-Bölge / üst yönetici her rütbeyi verir (başkan atar). Panelde Rol ve İzinler ekranında rütbe düzeni görünür.
+Bölge / üst yönetici her rütbeyi verir (başkan atar). **Onursal başkan** başkandan üstte görünen bir ONUR rütbesidir: yalnızca üye yetkisi taşır, yönetim yetkisi vermez; bu yüzden onu da **başkan** verir ve geri alır. Panelde Rol ve İzinler ekranında rütbe düzeni görünür.
 Kulübü açan kişi o kulübün **Başkan**ı olur. Not: "Bölge" şu an tek bir üst rütbedir; bölgeye bağlı birden çok kulübü
 tek hesapla yönetme (bölge kapsamı) henüz yok (`docs/MULTI_CLUB.md`).
 

@@ -637,3 +637,21 @@ describe("rütbe sırası", () => {
     expect(r.role).toBe("club_member");
   });
 });
+
+describe("onursal başkan (onur rütbesi)", () => {
+  const PRES = { uid: "pres", token: { role: "club_president" } };
+
+  it("başkan onursal başkan verir ve geri alır; ama başkan/üst yönetici veremez", async () => {
+    const s = adminSetup({ pres: "club_president", u1: "registered_user", adm: "system_admin" }, {});
+    expect(await assignRoleHandler(s.deps, PRES, { userId: "u1", role: "honorary_president" })).toEqual({ userId: "u1", role: "honorary_president" });
+    expect(await assignRoleHandler(s.deps, PRES, { userId: "u1", role: "registered_user" })).toEqual({ userId: "u1", role: "registered_user" });
+    expect(await failure(assignRoleHandler(s.deps, PRES, { userId: "u1", role: "club_president" }))).toBe("permission-denied:rank_too_low");
+  });
+
+  it("onursal başkan yönetim yetkisi taşımaz (rol atayamaz, üyelik onaylayamaz)", async () => {
+    const HON = { uid: "hon", token: { role: "honorary_president" } };
+    const s = adminSetup({ hon: "honorary_president", u1: "registered_user", m1: "registered_user" }, { m1: memberDoc("m1", "pending") });
+    expect(await failure(assignRoleHandler(s.deps, HON, { userId: "u1", role: "content_manager" }))).toBe("permission-denied:");
+    expect(await failure(approveMembershipHandler(s.deps, HON, { memberId: "m1", memberNo: "1" }))).toBe("permission-denied:");
+  });
+});

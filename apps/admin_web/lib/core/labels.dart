@@ -88,6 +88,7 @@ extension AppRoleLabels on AppRole {
         AppRole.contentManager => 'Sekreter',
         AppRole.financeManager => 'Sayman',
         AppRole.clubPresident => 'Başkan',
+        AppRole.honoraryPresident => 'Onursal başkan',
         AppRole.systemAdmin => 'Bölge / üst yönetici (BRT)',
       };
 }
