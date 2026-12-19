@@ -241,7 +241,7 @@ void main() {
       await _pump(tester, const RolesPage());
       await tester.tap(find.text('Örnek İçerik Yöneticisi'));
       await tester.pumpAndSettle();
-      expect(find.text('Rol ata'), findsOneWidget);
+      expect(find.text('Rol ve unvan'), findsOneWidget);
     });
 
     testWidgets('katılımcı kayıtları listelenir', (tester) async {

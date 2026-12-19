@@ -12,6 +12,7 @@ Matcher throwsCode(String code) => throwsA(
     );
 
 void main() {
+  unvanTests();
   group('örnek veri tutarlılığı', () {
     test('iade edilen tutar ödeme tutarını aşmaz, iadeler ödemelerle uyumlu', () {
       final data = SampleData.standard();
@@ -571,5 +572,15 @@ void main() {
     final after = (await repo.listDues()).firstWhere((d) => d.id == p.refId);
     final expected = before.paidMinor - p.refundableMinor;
     expect(after.paidMinor, expected < 0 ? 0 : expected);
+  });
+}
+
+void unvanTests() {
+  test('FakeAdminRepository unvan: verilir, 40 karakter sınırı', () async {
+    final repo = FakeAdminRepository();
+    final u = (await repo.listUsers()).first;
+    await repo.setUserTitle(u.id, '  Protokol Sorumlusu ');
+    expect((await repo.listUsers()).firstWhere((x) => x.id == u.id).title, 'Protokol Sorumlusu');
+    expect(() => repo.setUserTitle(u.id, 'x' * 41), throwsA(isA<AdminException>()));
   });
 }
