@@ -74,6 +74,9 @@ abstract class AdminRepository {
   /// `assignRole` (yalnızca sistem yöneticisi; audit yazılır).
   Future<void> assignRole(String userId, AppRole role);
 
+  /// Serbest metin unvan (boş = kaldır; en fazla 40 karakter; denetim yazılır).
+  Future<void> setUserTitle(String userId, String title);
+
   Future<List<EventRegistration>> listRegistrations();
 
   // --- Bildirim ---

@@ -12,6 +12,7 @@ import {
   RefundTx,
   approveMembershipHandler,
   assignDuesHandler,
+  setUserTitleHandler,
   assignRoleHandler,
   endMembershipHandler,
   exportReportHandler,
@@ -49,6 +50,7 @@ function adminSetup(roles: Record<string, Role>, members: Record<string, MemberD
   const audit: AuditEntry[] = [];
   const claims = { ...roles };
   const docs = { ...members };
+  const titles: Record<string, string> = {};
   const tx: AdminTx = {
     getMember: async (id) => docs[id] ?? null,
     memberNoTaken: async (no, except) =>
@@ -56,6 +58,7 @@ function adminSetup(roles: Record<string, Role>, members: Record<string, MemberD
     saveMember: async (id, d) => void (docs[id] = d),
     getUserRole: async (u) => claims[u] ?? null,
     setUserRole: async (u, r) => void (claims[u] = r),
+    setUserTitle: async (u, t) => void (titles[u] = t),
     countUsersWithRole: async (r) => Object.values(claims).filter((x) => x === r).length,
     getUserClub: async (u) => clubs[u] ?? "default",
   };
@@ -64,7 +67,7 @@ function adminSetup(roles: Record<string, Role>, members: Record<string, MemberD
     audit: { write: async (e: AuditEntry) => void audit.push(e) },
     nowMs: () => NOW,
   };
-  return { deps, audit, claims, docs };
+  return { deps, audit, claims, docs, titles };
 }
 
 describe("requestMembership", () => {
@@ -653,5 +656,23 @@ describe("onursal başkan (onur rütbesi)", () => {
     const s = adminSetup({ hon: "honorary_president", u1: "registered_user", m1: "registered_user" }, { m1: memberDoc("m1", "pending") });
     expect(await failure(assignRoleHandler(s.deps, HON, { userId: "u1", role: "content_manager" }))).toBe("permission-denied:");
     expect(await failure(approveMembershipHandler(s.deps, HON, { memberId: "m1", memberNo: "1" }))).toBe("permission-denied:");
+  });
+});
+
+describe("unvan (serbest metin)", () => {
+  const PRES = { uid: "pres", token: { role: "club_president" } };
+  it("başkan alt rütbedeki kullanıcıya unvan verir, boş değer kaldırır; denetim yazılır", async () => {
+    const s = adminSetup({ pres: "club_president", u1: "club_member" }, {});
+    expect(await setUserTitleHandler(s.deps, PRES, { userId: "u1", title: "  Protokol Sorumlusu " })).toEqual({ userId: "u1", title: "Protokol Sorumlusu" });
+    expect(s.titles["u1"]).toBe("Protokol Sorumlusu");
+    await setUserTitleHandler(s.deps, PRES, { userId: "u1", title: "" });
+    expect(s.titles["u1"]).toBe("");
+    expect(s.audit[0]).toMatchObject({ action: "role.title", targetId: "u1" });
+  });
+  it("başkan, üst yönetici kullanıcısına unvan veremez; üye veremez; 40 karakter sınırı", async () => {
+    const s = adminSetup({ pres: "club_president", adm: "system_admin", u1: "club_member", m: "club_member" }, {});
+    expect(await failure(setUserTitleHandler(s.deps, PRES, { userId: "adm", title: "x" }))).toBe("permission-denied:rank_too_low");
+    expect(await failure(setUserTitleHandler(s.deps, { uid: "m", token: { role: "club_member" } }, { userId: "u1", title: "x" }))).toBe("permission-denied:");
+    expect(await failure(setUserTitleHandler(s.deps, PRES, { userId: "u1", title: "x".repeat(41) }))).toBe("invalid-argument:invalid_title");
   });
 });

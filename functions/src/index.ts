@@ -48,6 +48,7 @@ export type { EffectsDeps, EffectsTx, EffectsTxRunner, RefundRequestSink } from 
 export { createClubHandler, joinClubHandler, listClubsHandler } from "./handlers/clubOps";
 export {
   assignRoleHandler,
+  setUserTitleHandler,
   requestMembershipHandler,
   approveMembershipHandler,
   endMembershipHandler,

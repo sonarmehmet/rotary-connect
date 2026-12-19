@@ -566,7 +566,7 @@ class FakeAdminRepository implements AdminRepository {
     final i = _users.indexWhere((u) => u.id == userId);
     if (i < 0) return;
     final u = _users[i];
-    _users[i] = AppUserRow(id: u.id, name: u.name, role: role);
+    _users[i] = AppUserRow(id: u.id, name: u.name, role: role, title: u.title);
   }
 
   @override
@@ -646,6 +646,20 @@ class FakeAdminRepository implements AdminRepository {
 
   @override
   Future<List<AppUserRow>> listUsers() async => List.of(_users);
+
+  @override
+  Future<void> setUserTitle(String userId, String title) async {
+    final i = _users.indexWhere((u) => u.id == userId);
+    if (i < 0) {
+      throw const AdminException('not-found', 'Kullanıcı bulunamadı.', 'user_not_found');
+    }
+    final u = _users[i];
+    final t = title.trim();
+    if (t.length > 40) {
+      throw const AdminException('invalid-argument', 'Unvan en fazla 40 karakter.', 'invalid_title');
+    }
+    _users[i] = AppUserRow(id: u.id, name: u.name, role: u.role, title: t);
+  }
 
   @override
   Future<void> assignRole(String userId, AppRole role) async {

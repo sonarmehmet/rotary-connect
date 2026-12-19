@@ -323,6 +323,12 @@ describe("Spark: rütbe sırası", () => {
     await assertFails(updateDoc(doc(plain("hon"), "users/u1"), { role: "content_manager" }));
   });
 
+  it("Spark: başkan alt rütbeye unvan verir (<=40 karakter), üst yöneticiye veremez", async () => {
+    await assertSucceeds(updateDoc(doc(plain("pres"), "users/u1"), { title: "Protokol Sorumlusu" }));
+    await assertFails(updateDoc(doc(plain("pres"), "users/u1"), { title: "x".repeat(41) }));
+    await assertFails(updateDoc(doc(plain("pres"), "users/u1"), { title: "Sahte", role: "club_president" }));
+  });
+
   it("üst yönetici başkan atayabilir; sekreter hiçbir rol veremez", async () => {
     await assertSucceeds(updateDoc(doc(plain("top"), "users/u1"), { role: "club_president" }));
     await assertFails(updateDoc(doc(plain("sec"), "users/u1"), { role: "registered_user" }));

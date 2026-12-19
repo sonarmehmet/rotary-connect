@@ -59,6 +59,11 @@ class AdminCallables {
     await _client.call('assignRole', {'userId': userId, 'role': role.wireName});
   }
 
+  /// `setUserTitle` (başkan / üst yönetici): serbest metin unvan.
+  Future<void> setUserTitle(String userId, String title) async {
+    await _client.call('setUserTitle', {'userId': userId, 'title': title.trim()});
+  }
+
   /// `approveMembership` (yalnızca sistem yöneticisi).
   Future<void> approveMembership(String memberId, String memberNo) async {
     await _client.call('approveMembership', {

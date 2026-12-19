@@ -54,3 +54,8 @@ Tutarlar kuruş cinsinden tutulur; istemci mali veri yazamaz; tüm yazmalar sunu
 
 ## Ücretsiz mod notu
 Spark (ücretsiz) modda etkinlik kaydı, aidat, iade, rapor ve duyuru bildirimi çalışmaz; ayrıntı: `docs/UCRETSIZ_PLAN.md`.
+
+
+## Unvan (serbest metin)
+
+**Rol ve İzinler** ekranında bir kullanıcıya tıklayınca rütbenin yanında isteğe bağlı bir **unvan** (en fazla 40 karakter, örn. "Protokol Sorumlusu", "Yönetim Kurulu Üyesi") girebilirsin. Unvan yetki vermez, yalnızca etikettir. Rütbe kuralı aynıdır: başkan kendinden alt rütbedekilere ve onursal başkana, üst yönetici herkese unvan verir. Boş bırakıp kaydedersen unvan kalkar.

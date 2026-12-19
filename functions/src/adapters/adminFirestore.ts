@@ -91,6 +91,11 @@ export class FirestoreAdminTxRunner implements AdminTxRunner {
         async setUserRole(userId, role) {
           claims.push({ userId, role });
         },
+        async setUserTitle(userId, title) {
+          const ref = db.collection("users").doc(userId);
+          if (title.length > 0) fs.update(ref, { title });
+          else fs.update(ref, { title: null });
+        },
         countUsersWithRole: (role) => auth.countWithRole(role),
         async getUserClub(userId) {
           const u = await fs.getDoc(db.collection("users").doc(userId));

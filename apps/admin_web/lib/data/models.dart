@@ -638,11 +638,15 @@ class AppUserRow {
     required this.id,
     required this.name,
     required this.role,
+    this.title = '',
   });
 
   final String id;
   final String name;
   final AppRole role;
+
+  /// Serbest metin unvan (örn. "Protokol Sorumlusu"); yetki değil, görünen etiket.
+  final String title;
 }
 
 enum RegistrationStatus {

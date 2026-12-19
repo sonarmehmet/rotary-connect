@@ -81,7 +81,15 @@ service cloud.firestore {
                 && request.resource.data.role in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'honorary_president', 'club_president', 'system_admin'])
               || (isPresident()
                 && request.resource.data.role in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'honorary_president']
-                && resource.data.get('role', 'registered_user') in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'honorary_president'])));
+                && resource.data.get('role', 'registered_user') in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'honorary_president'])))
+        // Spark: serbest metin UNVAN (yetki değil, etiket) — rütbe kuralı aynı; en fazla 40 karakter
+        || (spark() && isClubAdmin() && uid != request.auth.uid
+          && resource.data.get('clubId', 'default') == myClub()
+          && onlyKeys(['title'])
+          && (request.resource.data.title == null
+              || (request.resource.data.title is string && request.resource.data.title.size() <= 40))
+          && (isSystemAdmin()
+              || resource.data.get('role', 'registered_user') in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'honorary_president']));
       allow delete: if false; // hesap silme Functions üzerinden (KVKK süreci)
     }
 

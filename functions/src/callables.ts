@@ -3,7 +3,7 @@ import { initializeApp, getApps } from "firebase-admin/app";
 import { FirestoreClubReader, FirestoreClubTxRunner, FirestoreAdminTxRunner, FirestoreAuditSink, FirestoreDuesTxRunner, FirestoreExportReader, FirestoreRefundTxRunner } from "./adapters/adminFirestore";
 import { AdminSdkAuthRoles, AdminSdkFirestore, timestampClock } from "./adapters/sdk";
 import {
-  approveMembershipHandler, assignDuesHandler, cancelDueHandler, assignRoleHandler, endMembershipHandler,
+  approveMembershipHandler, assignDuesHandler, cancelDueHandler, assignRoleHandler, setUserTitleHandler, endMembershipHandler,
   exportReportHandler, issueRefundHandler, requestMembershipHandler,
 } from "./handlers/adminOps";
 import { createClubHandler, joinClubHandler, listClubsHandler } from "./handlers/clubOps";
@@ -72,6 +72,7 @@ export const createClub = wrap((a, d) => createClubHandler(deps().clubs, a, d));
 export const joinClub = wrap((a, d) => joinClubHandler(deps().clubs, a, d));
 export const listClubs = wrap(() => listClubsHandler(deps().clubReader));
 export const assignRole = wrap((a, d) => assignRoleHandler(deps().admin, a, d));
+export const setUserTitle = wrap((a, d) => setUserTitleHandler(deps().admin, a, d));
 export const requestMembership = wrap((a, d) => requestMembershipHandler(deps().admin, a, d));
 export const approveMembership = wrap((a, d) => approveMembershipHandler(deps().admin, a, d));
 export const endMembership = wrap((a, d) => endMembershipHandler(deps().admin, a, d));

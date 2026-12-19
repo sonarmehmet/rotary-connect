@@ -50,7 +50,7 @@ class RolesPage extends ConsumerWidget {
         builder: (rows) => AdminTable<AppUserRow>(
           rows: rows,
           emptyMessage: 'Kullanıcı yok.',
-          searchText: (u) => '${u.name} ${u.role.labelTr}',
+          searchText: (u) => '${u.name} ${u.role.labelTr} ${u.title}',
           onRowTap: canManage
               ? (u) => showDialog<bool>(
                     context: context,
@@ -74,6 +74,7 @@ class RolesPage extends ConsumerWidget {
               compare: (a, b) => a.name.compareTo(b.name),
             ),
             AdminColumn<AppUserRow>(label: 'Rol', text: (u) => u.role.labelTr),
+            AdminColumn<AppUserRow>(label: 'Unvan', text: (u) => u.title.isEmpty ? '—' : u.title),
           ],
         ),
     );
@@ -120,15 +121,23 @@ class AssignRoleDialog extends ConsumerStatefulWidget {
 
 class _AssignRoleDialogState extends ConsumerState<AssignRoleDialog> {
   late AppRole _role;
+  late final TextEditingController _title;
   bool _saving = false;
   String? _error;
 
   @override
   void initState() {
     super.initState();
+    _title = TextEditingController(text: widget.user.title);
     final current = widget.user.role;
     final options = ref.read(adminRoleProvider).assignableRoles;
     _role = options.contains(current) ? current : (options.isNotEmpty ? options.first : AppRole.registeredUser);
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    super.dispose();
   }
 
   Future<void> _submit() async {
@@ -138,7 +147,9 @@ class _AssignRoleDialogState extends ConsumerState<AssignRoleDialog> {
       _error = null;
     });
     try {
-      await ref.read(adminRepositoryProvider).assignRole(widget.user.id, _role);
+      final repo = ref.read(adminRepositoryProvider);
+      if (_role != widget.user.role) await repo.assignRole(widget.user.id, _role);
+      if (_title.text.trim() != widget.user.title) await repo.setUserTitle(widget.user.id, _title.text);
       ref
         ..invalidate(usersProvider)
         ..invalidate(auditLogsProvider);
@@ -170,7 +181,7 @@ class _AssignRoleDialogState extends ConsumerState<AssignRoleDialog> {
   @override
   Widget build(BuildContext context) {
     return DialogShell(
-      title: 'Rol ata',
+      title: 'Rol ve unvan',
       actions: [
         TextButton(
           onPressed: _saving ? null : () => Navigator.of(context).pop(false),
@@ -192,6 +203,17 @@ class _AssignRoleDialogState extends ConsumerState<AssignRoleDialog> {
               values: _options(),
               labelOf: (r) => r.labelTr,
               onChanged: (r) => setState(() => _role = r),
+            ),
+          ),
+          fieldPad(
+            TextField(
+              controller: _title,
+              maxLength: 40,
+              decoration: const InputDecoration(
+                labelText: 'Unvan (isteğe bağlı)',
+                hintText: 'örn. Protokol Sorumlusu',
+                border: OutlineInputBorder(),
+              ),
             ),
           ),
           if (_error != null)

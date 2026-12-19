@@ -28,6 +28,8 @@ export interface AdminTx {
   getUserRole(userId: string): Promise<Role | null>;
   /** Auth custom claim'ini yazar (uygulama Admin SDK `setCustomUserClaims` kullanır). */
   setUserRole(userId: string, role: Role): Promise<void>;
+  /** Kullanıcının serbest metin unvanı (`users/{uid}.title`); boş = kaldır. */
+  setUserTitle(userId: string, title: string): Promise<void>;
   countUsersWithRole(role: Role): Promise<number>;
   /** Kullanıcının kulübü (`users/{uid}.clubId`); yoksa varsayılan kulüp. */
   getUserClub(userId: string): Promise<string>;
@@ -118,6 +120,35 @@ export async function assignRoleHandler(
     nowMs,
   });
   return { userId, role };
+}
+
+/** Serbest metin unvan (örn. "Protokol Sorumlusu"). Rütbe (yetki) değildir; yalnızca görünen etikettir. */
+export async function setUserTitleHandler(
+  deps: AdminOpsDeps,
+  auth: CallableAuth | null | undefined,
+  data: unknown,
+): Promise<{ userId: string; title: string }> {
+  const ctx = requireAuth(auth);
+  requireRole(ctx.role, MANAGER_ROLES);
+  const o = asObject(data, "data");
+  const userId = asString(o["userId"], "userId", { max: 128 });
+  const title = typeof o["title"] === "string" ? (o["title"] as string).trim() : "";
+  if (title.length > 40) throw new DomainError("invalid-argument", "Unvan en fazla 40 karakter", "invalid_title");
+  const nowMs = deps.nowMs();
+  await deps.store.run(async (tx) => {
+    const current = await tx.getUserRole(userId);
+    if (current === null) throw new DomainError("not-found", "Kullanıcı bulunamadı", "user_not_found");
+    await assertSameClub(tx, ctx.clubId, userId);
+    if (!canAssignRole(ctx.role, current, current)) {
+      throw new DomainError("permission-denied", "Bu kullanıcıya unvan verme yetkiniz yok", "rank_too_low");
+    }
+    await tx.setUserTitle(userId, title);
+  });
+  await writeAudit(deps, {
+    actorId: ctx.uid, actorRole: ctx.role, action: "role.title", targetType: "user", targetId: userId,
+    before: {}, after: { title }, nowMs,
+  });
+  return { userId, title };
 }
 
 // ------------------------------------------------------------------ üyelik

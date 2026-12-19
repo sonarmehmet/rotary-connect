@@ -558,6 +558,7 @@ class FirebaseAdminRepository implements AdminRepository {
           role: d.data()['role'] is String
               ? AppRole.fromWire(d.data()['role'] as String)
               : AppRole.registeredUser,
+          title: _str(d.data()['title'], ''),
         ),
     ];
   }
@@ -565,6 +566,10 @@ class FirebaseAdminRepository implements AdminRepository {
   @override
   Future<void> assignRole(String userId, AppRole role) =>
       _calls.assignRole(userId, role);
+
+  @override
+  Future<void> setUserTitle(String userId, String title) =>
+      _calls.setUserTitle(userId, title);
 
   @override
   Future<List<EventRegistration>> listRegistrations() async {

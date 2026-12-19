@@ -22,6 +22,8 @@ class SparkCallableClient implements CallableClient {
   Future<Map<String, Object?>> call(String name, Map<String, Object?> data) async {
     try {
       switch (name) {
+        case 'setUserTitle':
+          return await _setTitle('${data['userId']}', '${data['title'] ?? ''}');
         case 'assignRole':
           return await _assignRole('${data['userId']}', '${data['role']}');
         case 'approveMembership':
@@ -45,6 +47,13 @@ class SparkCallableClient implements CallableClient {
       }
       rethrow;
     }
+  }
+
+  Future<Map<String, Object?>> _setTitle(String userId, String title) async {
+    final t = title.trim();
+    if (t.length > 40) throw const AdminException('invalid-argument', 'Unvan en fazla 40 karakter', 'invalid_title');
+    await _db.collection('users').doc(userId).update({'title': t.isEmpty ? null : t});
+    return {'userId': userId, 'title': t};
   }
 
   Future<Map<String, Object?>> _assignRole(String userId, String role) async {
