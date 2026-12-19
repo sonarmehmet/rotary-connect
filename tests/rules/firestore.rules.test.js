@@ -98,7 +98,7 @@ describe("kulüp ayrımı", () => {
   });
 
   it("üyelik listesi ve para verisi kulüp sınırında kalır", async () => {
-    await assertSucceeds(getDoc(doc(asClub("a", "system_admin", CLUB_A), "club_members/mA")));
+    await assertSucceeds(getDoc(doc(asClub("a", "club_president", CLUB_A), "club_members/mA")));
     await assertFails(getDoc(doc(asClub("b", "system_admin", CLUB_B), "club_members/mA")));
     await assertFails(getDoc(doc(asClub("fb", "finance_manager", CLUB_B), "payments/p1")));
     await assertFails(getDoc(doc(asClub("a", "system_admin", CLUB_A), "audit_logs/a1")));
@@ -137,7 +137,7 @@ describe("Spark modu", () => {
     const db = plain("n1");
     const b = writeBatch(db);
     b.set(doc(db, `clubs/${CLUB}`), clubDoc("n1"));
-    b.update(doc(db, "users/n1"), { clubId: CLUB, role: "system_admin" });
+    b.update(doc(db, "users/n1"), { clubId: CLUB, role: "club_president" });
     await assertFails(b.commit());
   });
 
@@ -146,13 +146,13 @@ describe("Spark modu", () => {
     const db = plain("n1");
     const b = writeBatch(db);
     b.set(doc(db, `clubs/${CLUB}`), clubDoc("n1"));
-    b.update(doc(db, "users/n1"), { clubId: CLUB, role: "system_admin" });
+    b.update(doc(db, "users/n1"), { clubId: CLUB, role: "club_president" });
     await assertSucceeds(b.commit());
 
     const evil = plain("n2");
     const e = writeBatch(evil);
     e.set(doc(evil, "clubs/2430-gaziantep-baska"), clubDoc("n1")); // ownerId başkası
-    e.update(doc(evil, "users/n2"), { clubId: "2430-gaziantep-baska", role: "system_admin" });
+    e.update(doc(evil, "users/n2"), { clubId: "2430-gaziantep-baska", role: "club_president" });
     await assertFails(e.commit());
   });
 
@@ -162,7 +162,7 @@ describe("Spark modu", () => {
       await setDoc(doc(ctx.firestore(), `clubs/${CLUB}`), { ...clubDoc("n1"), createdAt: new Date() });
     });
     const db = plain("n2");
-    await assertFails(updateDoc(doc(db, "users/n2"), { clubId: CLUB, role: "system_admin" })); // var olan kulüpte yönetici
+    await assertFails(updateDoc(doc(db, "users/n2"), { clubId: CLUB, role: "club_president" })); // var olan kulüpte yönetici
     await assertFails(updateDoc(doc(db, "users/n2"), { role: "system_admin" })); // kulüpsüz yönetici
     await assertSucceeds(updateDoc(doc(db, "users/n2"), { clubId: CLUB })); // katılmak serbest
     await assertFails(updateDoc(doc(db, "users/n2"), { clubId: "2430-baska-baska" })); // ikinci kulüp / olmayan kulüp
@@ -172,7 +172,7 @@ describe("Spark modu", () => {
     await sparkOn();
     await env.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
-      await setDoc(doc(db, "users/adm"), { role: "system_admin", clubId: CLUB });
+      await setDoc(doc(db, "users/adm"), { role: "club_president", clubId: CLUB });
       await setDoc(doc(db, "users/m1"), { clubId: CLUB });
       await setDoc(doc(db, "users/x1"), { clubId: "2430-gaziantep-kavaklik" });
     });
@@ -187,7 +187,7 @@ describe("Spark modu", () => {
     await sparkOn();
     await env.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
-      await setDoc(doc(db, "users/adm"), { role: "system_admin", clubId: CLUB });
+      await setDoc(doc(db, "users/adm"), { role: "club_president", clubId: CLUB });
       await setDoc(doc(db, "users/m1"), { clubId: CLUB });
     });
     const base = { userId: "m1", memberNo: null, status: "pending", requestedAt: serverTimestamp(), joinedAt: null, approvedBy: null, clubId: CLUB };
@@ -286,5 +286,36 @@ describe("Spark: etkinlik kaydı", () => {
     again.update(doc(db, "event_registrations/u1_e1"), { status: "confirmed", createdAt: serverTimestamp() });
     again.update(doc(db, "events/e1"), { confirmedCount: 1 });
     await assertSucceeds(again.commit());
+  });
+});
+
+describe("Spark: rütbe sırası", () => {
+  const CLUB = "2430-gaziantep-alleben";
+  const plain = (uid) => env.authenticatedContext(uid).firestore();
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "app_settings/public"), { sparkMode: true });
+      await setDoc(doc(db, "users/pres"), { role: "club_president", clubId: CLUB });
+      await setDoc(doc(db, "users/pres2"), { role: "club_president", clubId: CLUB });
+      await setDoc(doc(db, "users/top"), { role: "system_admin", clubId: CLUB });
+      await setDoc(doc(db, "users/u1"), { clubId: CLUB });
+      await setDoc(doc(db, "users/sec"), { role: "content_manager", clubId: CLUB });
+    });
+  });
+
+  it("başkan kendinden alt rütbeleri verir; başkan/üst yönetici rütbesi veremez, üstünü değiştiremez", async () => {
+    const db = plain("pres");
+    await assertSucceeds(updateDoc(doc(db, "users/u1"), { role: "finance_manager" }));
+    await assertSucceeds(updateDoc(doc(db, "users/sec"), { role: "registered_user" }));
+    await assertFails(updateDoc(doc(db, "users/u1"), { role: "club_president" }));
+    await assertFails(updateDoc(doc(db, "users/u1"), { role: "system_admin" }));
+    await assertFails(updateDoc(doc(db, "users/pres2"), { role: "content_manager" }));
+    await assertFails(updateDoc(doc(db, "users/top"), { role: "registered_user" }));
+  });
+
+  it("üst yönetici başkan atayabilir; sekreter hiçbir rol veremez", async () => {
+    await assertSucceeds(updateDoc(doc(plain("top"), "users/u1"), { role: "club_president" }));
+    await assertFails(updateDoc(doc(plain("sec"), "users/u1"), { role: "registered_user" }));
   });
 });

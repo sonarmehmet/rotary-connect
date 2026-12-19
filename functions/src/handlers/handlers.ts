@@ -108,7 +108,7 @@ export async function reserveEventSpotHandler(
   };
 }
 
-const EVENT_STAFF: readonly Role[] = ["content_manager", "system_admin"];
+const EVENT_STAFF: readonly Role[] = ["content_manager", "club_president", "system_admin"];
 
 export async function cancelRegistrationHandler(
   deps: EventHandlerDeps,

@@ -113,7 +113,7 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
 extension on AppRole {
   /// Yönetici roller (içerik/finans/sistem) üyelik onayından sonra da rolünü korur.
   bool get isStaff =>
-      this == AppRole.contentManager || this == AppRole.financeManager || this == AppRole.systemAdmin;
+      this == AppRole.contentManager || this == AppRole.financeManager || this == AppRole.clubPresident || this == AppRole.systemAdmin;
 }
 
 class _SignedOut extends StatelessWidget {

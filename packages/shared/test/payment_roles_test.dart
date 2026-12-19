@@ -48,10 +48,31 @@ void main() {
       expect(role.can(Permission.manageRoles), isFalse);
     });
 
-    test('yalnızca sistem yöneticisi rol atayabilir', () {
+    test('yalnızca başkan ve üst yönetici rol yönetebilir', () {
       for (final r in AppRole.values) {
-        expect(r.can(Permission.manageRoles), r == AppRole.systemAdmin);
+        expect(r.can(Permission.manageRoles), r == AppRole.systemAdmin || r == AppRole.clubPresident);
       }
+    });
+
+    test('rütbe sırası: üst yönetici > başkan > sekreter = sayman > üye > kayıtlı > ziyaretçi', () {
+      expect(AppRole.systemAdmin.rank, greaterThan(AppRole.clubPresident.rank));
+      expect(AppRole.clubPresident.rank, greaterThan(AppRole.contentManager.rank));
+      expect(AppRole.contentManager.rank, AppRole.financeManager.rank);
+      expect(AppRole.financeManager.rank, greaterThan(AppRole.clubMember.rank));
+      expect(AppRole.clubMember.rank, greaterThan(AppRole.registeredUser.rank));
+      expect(AppRole.registeredUser.rank, greaterThan(AppRole.visitor.rank));
+    });
+
+    test('rütbe kuralı: başkan yalnızca alt rütbeleri verir, üst yönetici hepsini', () {
+      const p = AppRole.clubPresident;
+      expect(p.canAssign(AppRole.registeredUser, AppRole.financeManager), isTrue);
+      expect(p.canAssign(AppRole.contentManager, AppRole.registeredUser), isTrue);
+      expect(p.canAssign(AppRole.registeredUser, AppRole.clubPresident), isFalse);
+      expect(p.canAssign(AppRole.registeredUser, AppRole.systemAdmin), isFalse);
+      expect(p.canAssign(AppRole.clubPresident, AppRole.contentManager), isFalse);
+      expect(AppRole.systemAdmin.canAssign(AppRole.registeredUser, AppRole.clubPresident), isTrue);
+      expect(AppRole.contentManager.canAssign(AppRole.registeredUser, AppRole.registeredUser), isFalse);
+      expect(p.assignableRoles, [AppRole.registeredUser, AppRole.contentManager, AppRole.financeManager]);
     });
 
     test('bilinmeyen rol ziyaretçiye düşer', () {

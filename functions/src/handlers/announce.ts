@@ -50,7 +50,7 @@ export interface AnnounceDeps {
   readonly pageSize?: number;
 }
 
-const ANNOUNCERS: readonly Role[] = ["content_manager", "system_admin"];
+const ANNOUNCERS: readonly Role[] = ["content_manager", "club_president", "system_admin"];
 /** Finansal ekran (/dues) bilerek yok: duyuru rotası kişisel finans verisine götürmez. */
 export const ANNOUNCE_ROUTES = ["/news", "/events", "/projects", "/donate", "/profile"] as const;
 const AUDIENCE_ROLES: readonly Role[] = ROLES.filter((r) => r !== "visitor");

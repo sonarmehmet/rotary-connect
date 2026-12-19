@@ -609,3 +609,31 @@ describe("para akışı yalnızca varsayılan kulüp", () => {
     expect(s.audit).toHaveLength(0);
   });
 });
+
+describe("rütbe sırası", () => {
+  const PRES = { uid: "pres", token: { role: "club_president" } };
+
+  it("başkan kendinden alt rütbeleri verebilir; başkan/üst yönetici rütbesi veremez, üstünü değiştiremez", async () => {
+    const s = adminSetup({ pres: "club_president", u1: "registered_user", sec: "content_manager", p2: "club_president", adm: "system_admin" }, {});
+    expect(await assignRoleHandler(s.deps, PRES, { userId: "u1", role: "finance_manager" })).toEqual({ userId: "u1", role: "finance_manager" });
+    expect(await assignRoleHandler(s.deps, PRES, { userId: "sec", role: "registered_user" })).toEqual({ userId: "sec", role: "registered_user" });
+    expect(await failure(assignRoleHandler(s.deps, PRES, { userId: "u1", role: "club_president" }))).toBe("permission-denied:rank_too_low");
+    expect(await failure(assignRoleHandler(s.deps, PRES, { userId: "u1", role: "system_admin" }))).toBe("permission-denied:rank_too_low");
+    expect(await failure(assignRoleHandler(s.deps, PRES, { userId: "p2", role: "content_manager" }))).toBe("permission-denied:rank_too_low");
+    expect(await failure(assignRoleHandler(s.deps, PRES, { userId: "adm", role: "registered_user" }))).toBe("permission-denied:rank_too_low");
+  });
+
+  it("üst yönetici başkan atayabilir; sekreter/sayman rol veremez", async () => {
+    const s = adminSetup({ u1: "registered_user", other: "system_admin" }, {});
+    expect(await assignRoleHandler(s.deps, ADMIN, { userId: "u1", role: "club_president" })).toEqual({ userId: "u1", role: "club_president" });
+    for (const role of ["content_manager", "finance_manager", "club_member"]) {
+      expect(await failure(assignRoleHandler(s.deps, { uid: "x", token: { role } }, { userId: "u1", role: "registered_user" }))).toBe("permission-denied:");
+    }
+  });
+
+  it("başkan üyelik talebini onaylayabilir", async () => {
+    const s = adminSetup({ m1: "registered_user", pres: "club_president" }, { m1: memberDoc("m1", "pending") });
+    const r = await approveMembershipHandler(s.deps, PRES, { memberId: "m1", memberNo: "7" });
+    expect(r.role).toBe("club_member");
+  });
+});

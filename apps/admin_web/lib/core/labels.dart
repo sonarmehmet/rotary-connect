@@ -85,9 +85,10 @@ extension AppRoleLabels on AppRole {
         AppRole.visitor => 'Ziyaretçi',
         AppRole.registeredUser => 'Kayıtlı kullanıcı',
         AppRole.clubMember => 'Kulüp üyesi',
-        AppRole.contentManager => 'Sekreter (içerik yöneticisi)',
-        AppRole.financeManager => 'Sayman (finans yöneticisi)',
-        AppRole.systemAdmin => 'Başkan (kulüp yöneticisi)',
+        AppRole.contentManager => 'Sekreter',
+        AppRole.financeManager => 'Sayman',
+        AppRole.clubPresident => 'Başkan',
+        AppRole.systemAdmin => 'Bölge / üst yönetici (BRT)',
       };
 }
 

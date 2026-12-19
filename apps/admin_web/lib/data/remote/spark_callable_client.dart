@@ -15,7 +15,7 @@ class SparkCallableClient implements CallableClient {
   final FirebaseFirestore _db;
 
   static const _roles = {
-    'registered_user', 'club_member', 'content_manager', 'finance_manager', 'system_admin',
+    'registered_user', 'club_member', 'content_manager', 'finance_manager', 'club_president', 'system_admin',
   };
 
   @override

@@ -143,12 +143,12 @@ describe("joinClub / listClubs", () => {
 describe("kulüp claim'leri", () => {
   const data = { districtNo: "2430", city: "Gaziantep", name: "Alleben" };
 
-  it("kulübü açan kendi kulübünde system_admin olur; katılan yalnızca clubId alır", async () => {
+  it("kulübü açan kendi kulübünde başkan (club_president) olur; katılan yalnızca clubId alır", async () => {
     const s = setup();
     await createClubHandler(s.deps, authAs("u1"), data);
     await joinClubHandler(s.deps, authAs("u2"), { clubId: "2430-gaziantep-alleben" });
     expect(s.claimLog).toEqual([
-      { u: "u1", c: "2430-gaziantep-alleben", r: "system_admin" },
+      { u: "u1", c: "2430-gaziantep-alleben", r: "club_president" },
       { u: "u2", c: "2430-gaziantep-alleben", r: null },
     ]);
   });

@@ -22,9 +22,13 @@ service cloud.firestore {
     }
     function onlyKeys(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    // Rütbe sırası (yüksek = üst): system_admin (bölge/üst yönetici) > club_president (başkan) >
+    // content_manager (sekreter) = finance_manager (sayman) > club_member > registered_user.
     function isSystemAdmin() { return role() == 'system_admin'; }
-    function isFinance() { return role() == 'finance_manager' || isSystemAdmin(); }
-    function isContent() { return role() == 'content_manager' || isSystemAdmin(); }
+    function isPresident() { return role() == 'club_president'; }
+    function isClubAdmin() { return isSystemAdmin() || isPresident(); }
+    function isFinance() { return role() == 'finance_manager' || isClubAdmin(); }
+    function isContent() { return role() == 'content_manager' || isClubAdmin(); }
 
     // Çok kulüplü yapı (docs/MULTI_CLUB.md): yetkililer yalnızca kendi kulüplerinin belgelerine dokunur.
     // `clubId` claim'i yoksa veya belgede `clubId` yoksa 'default' (eski, tek kulüplü veri) sayılır.
@@ -43,7 +47,7 @@ service cloud.firestore {
     // Kaynak doğruluk Auth claim'idir. `role` alanı yalnızca Functions'ın yazdığı görüntüleme
     // aynasıdır (panel kullanıcı listesi); kullanıcı bu alanı oluşturamaz/değiştiremez.
     match /users/{uid} {
-      allow read: if isOwner(uid) || (isSystemAdmin() && inClub(resource.data));
+      allow read: if isOwner(uid) || (isClubAdmin() && inClub(resource.data));
       allow create: if isOwner(uid) && !('role' in request.resource.data) && !('clubId' in request.resource.data);
       allow update: if
         // sıradan profil güncellemesi (rol/kulüp değişmez)
@@ -62,16 +66,21 @@ service cloud.firestore {
           && resource.data.get('clubId', '') == ''
           && resource.data.get('role', 'registered_user') == 'registered_user'
           && onlyKeys(['clubId', 'role'])
-          && request.resource.data.role == 'system_admin'
+          && request.resource.data.role == 'club_president'
           && request.resource.data.clubId is string
           && !exists(/databases/$(database)/documents/clubs/$(request.resource.data.clubId))
           && existsAfter(/databases/$(database)/documents/clubs/$(request.resource.data.clubId))
           && getAfter(/databases/$(database)/documents/clubs/$(request.resource.data.clubId)).data.ownerId == uid)
         // Spark: kulüp yöneticisi kendi kulübündeki BAŞKA bir kullanıcının rolünü değiştirir
-        || (spark() && isSystemAdmin() && uid != request.auth.uid
+        // (üst yönetici her rütbeyi verir; başkan yalnızca kendinden ALT rütbeleri verir/değiştirir)
+        || (spark() && isClubAdmin() && uid != request.auth.uid
           && resource.data.get('clubId', 'default') == myClub()
           && onlyKeys(['role'])
-          && request.resource.data.role in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'system_admin']);
+          && ((isSystemAdmin()
+                && request.resource.data.role in ['registered_user', 'club_member', 'content_manager', 'finance_manager', 'club_president', 'system_admin'])
+              || (isPresident()
+                && request.resource.data.role in ['registered_user', 'club_member', 'content_manager', 'finance_manager']
+                && resource.data.get('role', 'registered_user') in ['registered_user', 'club_member', 'content_manager', 'finance_manager'])));
       allow delete: if false; // hesap silme Functions üzerinden (KVKK süreci)
     }
 
@@ -94,7 +103,7 @@ service cloud.firestore {
 
     // ---------- Üyelik ve aidat (yalnızca okuma) ----------
     match /club_members/{id} {
-      allow read: if isOwner(resource.data.userId) || ((isFinance() || isSystemAdmin()) && inClub(resource.data));
+      allow read: if isOwner(resource.data.userId) || ((isFinance() || isClubAdmin()) && inClub(resource.data));
       // Spark: üyelik talebi (belge kimliği = kullanıcı kimliği) ve yönetici onayı/sonlandırması.
       allow create: if spark() && signedIn() && id == request.auth.uid
         && request.resource.data.keys().hasOnly(['userId', 'memberNo', 'status', 'requestedAt', 'joinedAt', 'approvedBy', 'clubId'])
@@ -107,7 +116,7 @@ service cloud.firestore {
       allow update: if spark() && (
         (isOwner(resource.data.userId) && resource.data.status == 'resigned'
           && onlyKeys(['status', 'requestedAt']) && request.resource.data.status == 'pending')
-        || (isSystemAdmin() && inClub(resource.data)
+        || (isClubAdmin() && inClub(resource.data)
           && onlyKeys(['status', 'memberNo', 'joinedAt', 'approvedBy'])
           && request.resource.data.status in ['active', 'suspended', 'resigned']));
       allow delete: if false;

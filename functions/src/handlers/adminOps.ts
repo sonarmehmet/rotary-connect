@@ -2,7 +2,7 @@ import { AuditEntry, buildAuditEntry } from "../audit/audit";
 import { DueAssignment, MemberDoc, approveMembership, assignDues, endMembership, requestMembership } from "../members/members";
 import { DomainError } from "../lib/errors";
 import { buildCsv, formatMoney } from "../lib/csv";
-import { Role, requireRole } from "../lib/roles";
+import { MANAGER_ROLES, Role, canAssignRole, requireRole } from "../lib/roles";
 import { EffectsTxRunner } from "../payments/effects";
 import { planRefund } from "../payments/refunds";
 import { PaymentKindWire, PaymentTx, PaymentDoc } from "../payments/repo";
@@ -62,7 +62,13 @@ async function writeAudit(
 // ------------------------------------------------------------------ rol atama
 
 /** `club_member` elle atanmaz: yalnızca üyelik onayıyla gelir. */
-export const ASSIGNABLE_ROLES = ["registered_user", "content_manager", "finance_manager", "system_admin"] as const;
+export const ASSIGNABLE_ROLES = [
+  "registered_user",
+  "content_manager",
+  "finance_manager",
+  "club_president",
+  "system_admin",
+] as const;
 
 export async function assignRoleHandler(
   deps: AdminOpsDeps,
@@ -70,7 +76,7 @@ export async function assignRoleHandler(
   data: unknown,
 ): Promise<{ userId: string; role: Role }> {
   const ctx = requireAuth(auth);
-  requireRole(ctx.role, ["system_admin"]);
+  requireRole(ctx.role, MANAGER_ROLES);
   const o = asObject(data, "data");
   const userId = asString(o["userId"], "userId", { max: 128 });
   const role = asEnum(o["role"], "role", ASSIGNABLE_ROLES);
@@ -80,6 +86,9 @@ export async function assignRoleHandler(
     const current = await tx.getUserRole(userId);
     if (current === null) throw new DomainError("not-found", "Kullanıcı bulunamadı", "user_not_found");
     await assertSameClub(tx, ctx.clubId, userId);
+    if (!canAssignRole(ctx.role, current, role)) {
+      throw new DomainError("permission-denied", "Bu rütbeyi verme/değiştirme yetkiniz yok", "rank_too_low");
+    }
     if (current === role) {
       throw new DomainError("failed-precondition", "Kullanıcı zaten bu role sahip", "same_role");
     }
@@ -154,7 +163,7 @@ export async function approveMembershipHandler(
   data: unknown,
 ): Promise<{ memberId: string; memberNo: string; role: Role }> {
   const ctx = requireAuth(auth);
-  requireRole(ctx.role, ["system_admin"]);
+  requireRole(ctx.role, MANAGER_ROLES);
   const o = asObject(data, "data");
   const memberId = asString(o["memberId"], "memberId", { max: 128 });
   const memberNo = asString(o["memberNo"], "memberNo", { max: 30 });
@@ -194,7 +203,7 @@ export async function endMembershipHandler(
   data: unknown,
 ): Promise<{ memberId: string; status: "suspended" | "resigned"; role: Role }> {
   const ctx = requireAuth(auth);
-  requireRole(ctx.role, ["system_admin"]);
+  requireRole(ctx.role, MANAGER_ROLES);
   const o = asObject(data, "data");
   const memberId = asString(o["memberId"], "memberId", { max: 128 });
   const to = asEnum(o["to"], "to", ["suspended", "resigned"] as const);

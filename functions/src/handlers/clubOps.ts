@@ -14,7 +14,7 @@ export interface ClubTx {
   setUserClub(userId: string, clubId: string): Promise<void>;
   /**
    * Auth claim'lerini ayarlar (transaction sonrası uygulanır): `clubId` her zaman, `role` yalnızca
-   * verilirse. Kulübü açan kişi kendi kulübünde `system_admin` olur; kapsam `clubId` claim'iyle sınırlıdır.
+   * verilirse. Kulübü açan kişi kendi kulübünde `club_president` (başkan) olur; kapsam `clubId` claim'iyle sınırlıdır.
    */
   setUserClaims(userId: string, clubId: string, role: Role | null): Promise<void>;
 }
@@ -63,7 +63,7 @@ export async function createClubHandler(
     }
     await tx.saveClub(club);
     await tx.setUserClub(ctx.uid, club.id);
-    await tx.setUserClaims(ctx.uid, club.id, "system_admin");
+    await tx.setUserClaims(ctx.uid, club.id, "club_president");
   });
 
   await deps.audit.write(

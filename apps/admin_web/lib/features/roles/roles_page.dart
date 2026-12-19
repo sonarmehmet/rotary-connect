@@ -16,12 +16,14 @@ import '../../ui/page_frame.dart';
 class RolesPage extends ConsumerWidget {
   const RolesPage({super.key});
 
-  /// Elle atanabilen roller (club_member üyelik onayıyla gelir).
-  static const List<AppRole> assignable = [
-    AppRole.registeredUser,
-    AppRole.contentManager,
-    AppRole.financeManager,
-    AppRole.systemAdmin,
+  /// Rütbe düzeni, üstten alta (sekreter ve sayman aynı düzey). Kulüp üyeliği onayla gelir.
+  static const List<(AppRole, String)> ladder = [
+    (AppRole.systemAdmin, 'Bölge / üst yönetici: her rütbeyi verir, başkan atar'),
+    (AppRole.clubPresident, 'Başkan: kendinden alt rütbeleri verir, üyelik onaylar'),
+    (AppRole.contentManager, 'Sekreter: etkinlik, haber, proje, duyuru'),
+    (AppRole.financeManager, 'Sayman: aidat, ödeme, iade, rapor'),
+    (AppRole.clubMember, 'Kulüp üyesi (üyelik onayıyla)'),
+    (AppRole.registeredUser, 'Kayıtlı kullanıcı'),
   ];
 
   @override
@@ -32,7 +34,16 @@ class RolesPage extends ConsumerWidget {
       title: 'Rol ve İzinler',
       subtitle: 'Rol değişiklikleri denetim kaydına yazılır. Kulüp üyesi rolü '
           'üyelik onayıyla verilir.',
-      child: AsyncBody<List<AppUserRow>>(
+      child: Column(children: [
+        const _RankLadder(),
+        const SizedBox(height: 16),
+        Expanded(child: _table(context, ref, async, canManage)),
+      ]),
+    );
+  }
+
+  Widget _table(BuildContext context, WidgetRef ref, AsyncValue<List<AppUserRow>> async, bool canManage) {
+    return AsyncBody<List<AppUserRow>>(
         value: async,
         onRetry: () => ref.invalidate(usersProvider),
         builder: (rows) => AdminTable<AppUserRow>(
@@ -64,6 +75,34 @@ class RolesPage extends ConsumerWidget {
             AdminColumn<AppUserRow>(label: 'Rol', text: (u) => u.role.labelTr),
           ],
         ),
+    );
+  }
+}
+
+class _RankLadder extends StatelessWidget {
+  const _RankLadder();
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Rütbe düzeni (üstten alta)', style: TextStyle(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          for (final (role, text) in RolesPage.ladder)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(children: [
+                SizedBox(width: 28, child: Text('${role.rank}', style: const TextStyle(color: Color(0xFF6B7280)))),
+                SizedBox(width: 190, child: Text(role.labelTr, style: const TextStyle(fontWeight: FontWeight.w600))),
+                Expanded(child: Text(text)),
+              ]),
+            ),
+          const SizedBox(height: 4),
+          const Text('Bir rütbeyi yalnızca kendinden daha alt rütbedeki yönetici verebilir; üst yönetici hepsini verir.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF6B7280))),
+        ]),
       ),
     );
   }
@@ -87,9 +126,8 @@ class _AssignRoleDialogState extends ConsumerState<AssignRoleDialog> {
   void initState() {
     super.initState();
     final current = widget.user.role;
-    _role = RolesPage.assignable.contains(current)
-        ? current
-        : AppRole.registeredUser;
+    final options = ref.read(adminRoleProvider).assignableRoles;
+    _role = options.contains(current) ? current : (options.isNotEmpty ? options.first : AppRole.registeredUser);
   }
 
   Future<void> _submit() async {
@@ -119,6 +157,15 @@ class _AssignRoleDialogState extends ConsumerState<AssignRoleDialog> {
     }
   }
 
+  /// Oturumdaki yöneticinin verebileceği rütbeler (rütbe kuralı: kendinden alt; üst yönetici hepsi).
+  List<AppRole> _options() {
+    final actor = ref.read(adminRoleProvider);
+    return [
+      for (final r in actor.assignableRoles)
+        if (actor.canAssign(widget.user.role, r)) r,
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return DialogShell(
@@ -141,7 +188,7 @@ class _AssignRoleDialogState extends ConsumerState<AssignRoleDialog> {
             EnumDropdown<AppRole>(
               label: 'Yeni rol',
               value: _role,
-              values: RolesPage.assignable,
+              values: _options(),
               labelOf: (r) => r.labelTr,
               onChanged: (r) => setState(() => _role = r),
             ),

@@ -96,7 +96,7 @@ class SparkCalls {
       'createdAt': FieldValue.serverTimestamp(),
       'status': 'active',
     });
-    batch.update(_db.collection('users').doc(uid), {'clubId': id, 'role': 'system_admin'});
+    batch.update(_db.collection('users').doc(uid), {'clubId': id, 'role': 'club_president'});
     await batch.commit();
     return {'clubId': id};
   }
