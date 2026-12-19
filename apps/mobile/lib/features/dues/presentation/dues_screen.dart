@@ -22,7 +22,13 @@ class DuesScreen extends ConsumerWidget {
   Future<void> _pay(BuildContext context, WidgetRef ref, DueItem d) async {
     try {
       final url = await ref.read(repositoryProvider).payDue(d.id);
-      if (url != null) await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (url != null) {
+        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      } else if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ödeme kaydedildi (simülasyon).')),
+        );
+      }
     } catch (e) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

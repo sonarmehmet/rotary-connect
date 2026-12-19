@@ -145,12 +145,43 @@ service cloud.firestore {
       allow delete: if false;
     }
     match /membership_dues/{id} {
-      allow read: if isOwner(resource.data.userId) || financeLegacy();
-      allow write: if false;
+      allow read: if isOwner(resource.data.userId) || financeLegacy()
+        || (spark() && isFinance() && inClub(resource.data));
+      // Spark: sayman/başkan kendi kulübünün üyesine aidat yazar; üye kendi borcunu SİMÜLASYONLA öder
+      // (aynı batch'te simülasyon ödeme belgesi). Gerçek tahsilat yok.
+      allow create: if spark() && isFinance() && stampedMine()
+        && request.resource.data.keys().hasOnly(['userId', 'memberId', 'periodLabel', 'amountMinor', 'currency', 'paidMinor', 'dueDate', 'status', 'allowPartial', 'createdAt', 'clubId', 'createdBy'])
+        && request.resource.data.clubId == myClub()
+        && request.resource.data.userId is string
+        && request.resource.data.periodLabel is string && request.resource.data.periodLabel.size() >= 1
+        && request.resource.data.periodLabel.size() <= 60
+        && request.resource.data.amountMinor is int
+        && request.resource.data.amountMinor >= 100 && request.resource.data.amountMinor <= 10000000
+        && request.resource.data.paidMinor == 0 && request.resource.data.status == 'unpaid'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if spark() && isOwner(resource.data.userId)
+        && onlyKeys(['paidMinor', 'status', 'lastPaymentId'])
+        && resource.data.status == 'unpaid' && resource.data.paidMinor == 0
+        && request.resource.data.status == 'paid'
+        && request.resource.data.paidMinor == resource.data.amountMinor
+        && request.resource.data.lastPaymentId is string
+        && !exists(/databases/$(database)/documents/membership_due_payments/$(request.resource.data.lastPaymentId))
+        && existsAfter(/databases/$(database)/documents/membership_due_payments/$(request.resource.data.lastPaymentId))
+        && getAfter(/databases/$(database)/documents/membership_due_payments/$(request.resource.data.lastPaymentId)).data.dueId == id
+        && getAfter(/databases/$(database)/documents/membership_due_payments/$(request.resource.data.lastPaymentId)).data.amountMinor == resource.data.amountMinor;
+      allow delete: if false;
     }
     match /membership_due_payments/{id} {
-      allow read: if isOwner(resource.data.userId) || financeLegacy();
-      allow write: if false;
+      allow read: if isOwner(resource.data.userId) || financeLegacy()
+        || (spark() && isFinance() && inClub(resource.data));
+      allow create: if spark() && signedIn()
+        && request.resource.data.keys().hasOnly(['userId', 'dueId', 'amountMinor', 'simulated', 'createdAt', 'clubId'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.simulated == true
+        && request.resource.data.amountMinor is int
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
     }
 
     // ---------- Bağış ----------

@@ -32,6 +32,8 @@ class SparkCalls {
           return await _requestMembership();
         case 'startDonation':
           return await _donate(data);
+        case 'startDuePayment':
+          return await _payDue(data);
         case 'reserveEventSpot':
           return await _registerEvent(data);
         case 'cancelRegistration':
@@ -176,6 +178,32 @@ class SparkCalls {
     }
     await batch.commit();
     return {'paymentId': donationRef.id, 'simulated': true, 'status': 'succeeded'};
+  }
+
+  /// Aidat ödemesi (SİMÜLASYON): borç belgesi ve ödeme belgesi aynı batch'te yazılır (kurallar eşleşmeyi doğrular).
+  Future<Map<String, Object?>> _payDue(Map<String, Object?> d) async {
+    final uid = _uid;
+    final dueRef = _db.collection('membership_dues').doc('${d['dueId']}');
+    final due = (await dueRef.get()).data();
+    if (due == null || due['userId'] != uid) throw const AppException('not-found', reason: 'due_not_found');
+    if (due['status'] != 'unpaid') throw const AppException('failed-precondition', reason: 'due_not_payable');
+    final payRef = _db.collection('membership_due_payments').doc();
+    final batch = _db.batch();
+    batch.set(payRef, {
+      'userId': uid,
+      'dueId': dueRef.id,
+      'amountMinor': (due['amountMinor'] as num).toInt(),
+      'simulated': true,
+      'createdAt': FieldValue.serverTimestamp(),
+      if (due['clubId'] != null) 'clubId': due['clubId'],
+    });
+    batch.update(dueRef, {
+      'status': 'paid',
+      'paidMinor': (due['amountMinor'] as num).toInt(),
+      'lastPaymentId': payRef.id,
+    });
+    await batch.commit();
+    return {'paymentId': payRef.id, 'simulated': true, 'status': 'succeeded'};
   }
 
   Future<Map<String, Object?>> _registerEvent(Map<String, Object?> d) async {

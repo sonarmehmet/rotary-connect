@@ -358,3 +358,55 @@ describe("Üye rehberi (opt-in)", () => {
     await assertSucceeds(deleteDoc(doc(asRole("m1", "club_member"), "member_directory/m1")));
   });
 });
+
+describe("Spark: aidat (simülasyon)", () => {
+  const CLUB = "2430-gaziantep-alleben";
+  const plain = (uid) => env.authenticatedContext(uid).firestore();
+  const dueDoc = (uid, extra = {}) => ({
+    userId: uid, periodLabel: "2026-Q1", amountMinor: 50000, currency: "TRY", paidMinor: 0, status: "unpaid",
+    allowPartial: false, dueDate: new Date(), createdAt: serverTimestamp(), clubId: CLUB, createdBy: "fin", ...extra,
+  });
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "app_settings/public"), { sparkMode: true });
+      await setDoc(doc(db, "users/fin"), { role: "finance_manager", clubId: CLUB });
+      await setDoc(doc(db, "users/m1"), { role: "club_member", clubId: CLUB });
+      await setDoc(doc(db, "users/m2"), { role: "club_member", clubId: CLUB });
+      await setDoc(doc(db, "membership_dues/dx"), { userId: "m1", amountMinor: 50000, paidMinor: 0, status: "unpaid", clubId: CLUB });
+    });
+  });
+
+  it("sayman kendi kulübüne aidat yazar; üye yazamaz; başka kulübe yazılamaz", async () => {
+    await assertSucceeds(setDoc(doc(plain("fin"), "membership_dues/n1"), dueDoc("m1")));
+    await assertFails(setDoc(doc(plain("m1"), "membership_dues/n2"), dueDoc("m1")));
+    await assertFails(setDoc(doc(plain("fin"), "membership_dues/n3"), dueDoc("m1", { clubId: "baska" })));
+    await assertFails(setDoc(doc(plain("fin"), "membership_dues/n4"), dueDoc("m1", { paidMinor: 50000, status: "paid" })));
+  });
+
+  it("üye kendi borcunu simülasyonla öder; başkasının borcunu ödeyemez, tutarı eksik yazamaz", async () => {
+    const db = plain("m1");
+    const b = writeBatch(db);
+    b.set(doc(db, "membership_due_payments/p1"), { userId: "m1", dueId: "dx", amountMinor: 50000, simulated: true, createdAt: serverTimestamp(), clubId: CLUB });
+    b.update(doc(db, "membership_dues/dx"), { status: "paid", paidMinor: 50000, lastPaymentId: "p1" });
+    await assertSucceeds(b.commit());
+
+    const other = plain("m2");
+    const c = writeBatch(other);
+    c.set(doc(other, "membership_due_payments/p2"), { userId: "m2", dueId: "dx", amountMinor: 50000, simulated: true, createdAt: serverTimestamp() });
+    c.update(doc(other, "membership_dues/dx"), { status: "paid", paidMinor: 50000, lastPaymentId: "p2" });
+    await assertFails(c.commit());
+  });
+
+  it("ödeme belgesi simulated olmadan veya tutar uyuşmazsa reddedilir; mod kapalıyken hiçbiri çalışmaz", async () => {
+    const db = plain("m1");
+    const b = writeBatch(db);
+    b.set(doc(db, "membership_due_payments/p3"), { userId: "m1", dueId: "dx", amountMinor: 1, simulated: true, createdAt: serverTimestamp() });
+    b.update(doc(db, "membership_dues/dx"), { status: "paid", paidMinor: 50000, lastPaymentId: "p3" });
+    await assertFails(b.commit());
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "app_settings/public"), { sparkMode: false });
+    });
+    await assertFails(setDoc(doc(plain("fin"), "membership_dues/n5"), dueDoc("m1")));
+  });
+});

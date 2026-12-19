@@ -52,3 +52,8 @@ Kural içindeki rol sorguları (`get`) da okuma sayılır. Kota dolunca o gün h
 ## Blaze'e geçiş (ileride)
 `sparkMode` alanını `false` yap veya sil, `firebase deploy --only functions`, uygulamaları `SPARK` olmadan derle.
 Kullanıcıların rolleri `users` belgesinde durur; `node tools/set_role.js` ile claim'lere taşınabilir.
+
+
+## Aidat (Spark, simülasyon)
+
+Sayman / başkan **Aidat** ekranından aktif üyelere borç atar (aynı dönem etiketi ikinci kez yazılmaz). Üye mobilde borcunu **simülasyonla** öder (gerçek para yok); ödeme belgesi ve borç aynı işlemde güncellenir. Kısmi ödeme, iade ve iptal Spark'ta yok.

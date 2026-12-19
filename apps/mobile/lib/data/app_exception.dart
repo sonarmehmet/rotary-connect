@@ -46,6 +46,7 @@ const Map<String, String> reasonMessagesTr = {
   'bad_client_key': 'İşlem doğrulanamadı. Lütfen tekrar deneyin.',
   'invalid_clientKey': 'İşlem doğrulanamadı. Lütfen tekrar deneyin.',
   'due_not_found': 'Aidat kaydı bulunamadı.',
+  'due_not_payable': 'Bu aidat ödenebilir durumda değil.',
   'payment_not_found': 'Ödeme bulunamadı.',
   'donation_not_found': 'Bağış bulunamadı.',
   'receipt_unavailable': 'Bu bağış için makbuz henüz düzenlenmedi.',

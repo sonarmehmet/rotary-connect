@@ -56,6 +56,16 @@ class FirebaseAdminRepository implements AdminRepository {
     String collection, {
     String? orderBy,
   }) async {
+    if (clubId != 'default' && collection == 'membership_dues') {
+      // Aidat: yeni kulüplerde (Spark) borçlar kulüp damgalıdır; eski veri yalnızca varsayılan kulüptedir.
+      final snap = await _db.collection(collection).where('clubId', isEqualTo: clubId).limit(_limit).get();
+      final docs = [...snap.docs];
+      if (orderBy != null) {
+        int ms(Object? v) => v is Timestamp ? v.millisecondsSinceEpoch : 0;
+        docs.sort((a, b) => ms(b.data()[orderBy]).compareTo(ms(a.data()[orderBy])));
+      }
+      return docs;
+    }
     if (clubId != 'default' && _legacyOnly.contains(collection)) return const [];
     Query<Map<String, dynamic>> q = _db.collection(collection);
     if (_clubScoped.contains(collection)) {
