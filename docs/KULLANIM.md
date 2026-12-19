@@ -1,5 +1,12 @@
 # Rotary Connect — Kullanım Kılavuzu
 
+## Rütbe sırası
+Üstten alta: **Bölge / üst yönetici (BRT)** → **Başkan** → **Sekreter = Sayman** → **Kulüp üyesi** → **Kayıtlı kullanıcı**.
+Kural: bir rütbeyi yalnızca **kendinden daha alt** rütbedeki yönetici verir (başkan; sekreter/sayman/üye/kayıtlı kullanıcı atar).
+Bölge / üst yönetici her rütbeyi verir (başkan atar). Panelde Rol ve İzinler ekranında rütbe düzeni görünür.
+Kulübü açan kişi o kulübün **Başkan**ı olur. Not: "Bölge" şu an tek bir üst rütbedir; bölgeye bağlı birden çok kulübü
+tek hesapla yönetme (bölge kapsamı) henüz yok (`docs/MULTI_CLUB.md`).
+
 ## Roller
 | Rol | Ne yapabilir |
 |---|---|
@@ -21,6 +28,7 @@
   ("Yetkilerimi yenile" ile hızlandırın).
 - **Aidat:** Üyeler için dönem listesi, durum etiketleri ve "Öde".
 - **Bağışlarım:** Profil → Bağışlarım: toplam bağış tutarı, geçmiş bağışlar; başarılı olana dokununca makbuz açılır.
+- **Üye rehberi:** Profil → Üye rehberi (üyeler ve yöneticiler). Yalnızca kendi isteğinle listeye girersin; ad ve rütben paylaşılır, istediğin an kapatırsın.
 - **Profil:** Bildirim ayarları, KVKK silme talebi, çıkış.
 
 ## Web yönetim paneli

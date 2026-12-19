@@ -44,6 +44,14 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                     const Divider(height: 1),
                   ],
+                  if (role.rank >= AppRole.clubMember.rank) ...[
+                    _MenuTile(
+                      icon: Icons.groups_2_outlined,
+                      title: 'Üye rehberi',
+                      onTap: () => context.go(Routes.directory),
+                    ),
+                    const Divider(height: 1),
+                  ],
                   _MenuTile(
                     icon: Icons.volunteer_activism_outlined,
                     title: 'Bağışlarım',

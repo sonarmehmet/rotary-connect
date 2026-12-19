@@ -174,3 +174,8 @@ Yazıldı (`apps/admin_web/lib`): `core/` (biçim/İstanbul saati, Türkçe aram
 ## 2026-12-17 — Ücretsiz Spark modu
 - Kurallar (rol/kulüp users belgesinden, istemci kulüp/üyelik/rol/simülasyon bağışı yazımı, `sparkMode` kapısı) + 17 emülatör kural testi (CI yeşil). Mobil `SparkCalls`, panel `SparkCallableClient` (`--dart-define=SPARK=true`). Plan: `docs/UCRETSIZ_PLAN.md`.
 - Spark'ta yok: etkinlik kaydı, aidat, iade, rapor, duyuru bildirimi, KVKK silme, gerçek ödeme. Spark istemci kodunun GERÇEK Firebase'e karşı çalışması elle denenmedi (kurallar test edildi, Dart katmanı yalnızca derleme/analiz).
+
+## 2026-12-19 — Rütbe sırası, üye rehberi
+- Yeni rol `club_president` (Başkan); `system_admin` = bölge/üst yönetici. Rütbe kuralı (kendinden alt rütbeyi verme) backend, Spark kuralları, Dart paylaşılan paket ve panelde aynı. Kulübü açan başkan olur.
+- Üye rehberi (opt-in, yalnızca ad + rütbe; KVKK), ana sayfada kulüp seçme çağrısı.
+- Kalan: bölge kapsamı (birden çok kulüp), Spark'ta aidat, düzenli bağış, FCM, gerçek ödeme.

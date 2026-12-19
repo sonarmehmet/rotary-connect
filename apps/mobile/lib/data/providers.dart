@@ -13,6 +13,8 @@ final notificationsProvider = FutureProvider<List<AppNotification>>((ref) => ref
 final notificationPrefsProvider = FutureProvider<NotificationPrefs>((ref) => ref.watch(repositoryProvider).notificationPrefs());
 final membershipProvider = FutureProvider<MembershipInfo>((ref) => ref.watch(repositoryProvider).myMembership());
 final myDonationsProvider = FutureProvider<List<MyDonation>>((ref) => ref.watch(repositoryProvider).myDonations());
+final directoryProvider = FutureProvider<List<DirectoryEntry>>((ref) => ref.watch(repositoryProvider).directory());
+final directoryOptInProvider = FutureProvider<bool>((ref) => ref.watch(repositoryProvider).myDirectoryOptIn());
 final clubsProvider = FutureProvider<List<ClubInfo>>((ref) => ref.watch(repositoryProvider).clubs());
 final myClubProvider = FutureProvider<ClubInfo?>((ref) => ref.watch(repositoryProvider).myClub());
 final duesProvider = FutureProvider<List<DueItem>>((ref) => ref.watch(repositoryProvider).myDues());

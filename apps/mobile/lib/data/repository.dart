@@ -42,6 +42,11 @@ abstract class AppRepository {
 
   /// Çok kulüplü yapı: tüm kulüpler, benim kulübüm (yoksa null), kulüp aç ve kulübe katıl.
   Future<List<MyDonation>> myDonations();
+
+  /// Üye rehberi (opt-in): kendi görünürlüğüm, görünürlüğü aç/kapat ve rehber listesi.
+  Future<bool> myDirectoryOptIn();
+  Future<void> setDirectoryOptIn(bool visible);
+  Future<List<DirectoryEntry>> directory();
   Future<List<ClubInfo>> clubs();
   Future<ClubInfo?> myClub();
   Future<ClubInfo> createClub({required String districtNo, required String city, required String name});
@@ -161,6 +166,23 @@ class FakeAppRepository implements AppRepository {
   Future<MembershipInfo> myMembership() async => _membership;
 
   final List<MyDonation> _donations = [];
+
+  bool _directoryVisible = false;
+  final List<DirectoryEntry> _directory = const [
+    DirectoryEntry(userId: 'd1', name: 'Ahmet Yılmaz', role: AppRole.clubPresident),
+    DirectoryEntry(userId: 'd2', name: 'Ayşe Demir', role: AppRole.contentManager),
+    DirectoryEntry(userId: 'd3', name: 'Mehmet Kaya', role: AppRole.financeManager),
+    DirectoryEntry(userId: 'd4', name: 'Zeynep Arslan', role: AppRole.clubMember),
+  ].toList();
+
+  @override
+  Future<bool> myDirectoryOptIn() async => _directoryVisible;
+
+  @override
+  Future<void> setDirectoryOptIn(bool visible) async => _directoryVisible = visible;
+
+  @override
+  Future<List<DirectoryEntry>> directory() async => List.unmodifiable(_directory);
 
   @override
   Future<List<MyDonation>> myDonations() async => List.unmodifiable(_donations.reversed);

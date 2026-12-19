@@ -51,6 +51,7 @@ class HomeScreen extends ConsumerWidget {
                       actionLabel: 'Bağış yap',
                       onAction: () => context.go(Routes.donate),
                     ),
+                    const _ClubPrompt(),
                     const _FeaturedCampaign(),
                     SectionHeader(
                       title: 'Yaklaşan etkinlikler',
@@ -241,6 +242,34 @@ Widget _errorCard(Object e, VoidCallback retry) => AppCard(
         ],
       ),
     );
+
+/// İlk açılış yönlendirmesi: giriş yapmış ama kulübü olmayan kullanıcıya kulüp seçme/açma çağrısı.
+/// (Zorunlu kapı değil: kulüpsüz kullanıcı eski/varsayılan kulübün içeriğini görür.)
+class _ClubPrompt extends ConsumerWidget {
+  const _ClubPrompt();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final signedIn = ref.watch(sessionProvider) != null;
+    final club = ref.watch(myClubProvider);
+    if (!signedIn || club.isLoading || club.hasError || club.valueOrNull != null) return const SizedBox.shrink();
+    return AppCard(
+      onTap: () => context.go(Routes.club),
+      child: Row(children: [
+        const IconDisc(Icons.groups_outlined, size: 44, color: AppTheme.navy),
+        const SizedBox(width: Gaps.md),
+        const Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Kulübünü seç', style: TextStyle(fontWeight: FontWeight.w700)),
+            Text('Bir kulübe katıl veya kendi kulübünü aç; etkinlik ve duyurular kulübüne göre gelsin.',
+                style: TextStyle(color: AppTheme.muted, fontSize: 13)),
+          ]),
+        ),
+        const Icon(Icons.chevron_right, color: AppTheme.muted),
+      ]),
+    );
+  }
+}
 
 class _FeaturedCampaign extends ConsumerWidget {
   const _FeaturedCampaign();

@@ -319,3 +319,27 @@ describe("Spark: rütbe sırası", () => {
     await assertFails(updateDoc(doc(plain("sec"), "users/u1"), { role: "registered_user" }));
   });
 });
+
+describe("Üye rehberi (opt-in)", () => {
+  const CLUB = "2430-gaziantep-alleben";
+  const asRole = (uid, role) => env.authenticatedContext(uid, { role, clubId: CLUB }).firestore();
+
+  it("üye kendi kaydını rütbesiyle açar; başkası adına, sahte rütbeyle veya kayıtlı kullanıcı açamaz", async () => {
+    const entry = { displayName: "Ayşe", role: "club_member", rank: 20, clubId: CLUB };
+    await assertSucceeds(setDoc(doc(asRole("m1", "club_member"), "member_directory/m1"), entry));
+    await assertFails(setDoc(doc(asRole("m2", "club_member"), "member_directory/m1"), entry)); // başkası adına
+    await assertFails(setDoc(doc(asRole("m2", "club_member"), "member_directory/m2"), { ...entry, role: "club_president", rank: 70 })); // sahte rütbe
+    await assertFails(setDoc(doc(asRole("m2", "club_member"), "member_directory/m2"), { ...entry, email: "a@b.c" })); // fazladan alan
+    await assertFails(setDoc(doc(asRole("r1", "registered_user"), "member_directory/r1"), { ...entry, role: "registered_user", rank: 10 }));
+  });
+
+  it("yalnızca aynı kulübün üyeleri okur; başka kulüp ve kayıtlı kullanıcı okuyamaz; sahibi siler", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      await setDoc(doc(ctx.firestore(), "member_directory/m1"), { displayName: "Ayşe", role: "club_member", rank: 20, clubId: CLUB });
+    });
+    await assertSucceeds(getDoc(doc(asRole("m2", "club_member"), "member_directory/m1")));
+    await assertFails(getDoc(doc(env.authenticatedContext("x", { role: "club_member", clubId: "2430-baska-baska" }).firestore(), "member_directory/m1")));
+    await assertFails(getDoc(doc(asRole("r1", "registered_user"), "member_directory/m1")));
+    await assertSucceeds(deleteDoc(doc(asRole("m1", "club_member"), "member_directory/m1")));
+  });
+});

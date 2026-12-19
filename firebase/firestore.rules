@@ -84,6 +84,20 @@ service cloud.firestore {
       allow delete: if false; // hesap silme Functions üzerinden (KVKK süreci)
     }
 
+    // ---------- Üye rehberi (OPT-IN: yalnızca üyenin kendi onayıyla görünür; KVKK) ----------
+    // Yalnızca ad, rütbe ve kulüp tutulur (e-posta/telefon YOK). Aynı kulübün üyeleri ve yöneticileri okur.
+    match /member_directory/{uid} {
+      allow read: if signedIn() && role() != 'registered_user' && role() != 'visitor' && inClub(resource.data);
+      allow create, update: if isOwner(uid) && role() != 'registered_user'
+        && request.resource.data.keys().hasOnly(['displayName', 'role', 'rank', 'clubId'])
+        && request.resource.data.displayName is string && request.resource.data.displayName.size() >= 1
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.role == role()
+        && request.resource.data.clubId == myClub()
+        && request.resource.data.rank is int;
+      allow delete: if isOwner(uid);
+    }
+
     // ---------- Kulüpler (herkes okur; yazma yalnızca Functions) ----------
     match /clubs/{id} {
       allow read: if true;

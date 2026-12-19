@@ -215,3 +215,11 @@ class MyDonation {
   final String? receiptNo;
   final bool simulated;
 }
+
+/// Üye rehberi satırı (üyenin kendi izniyle görünür; yalnızca ad, rütbe).
+class DirectoryEntry {
+  const DirectoryEntry({required this.userId, required this.name, required this.role});
+  final String userId;
+  final String name;
+  final AppRole role;
+}

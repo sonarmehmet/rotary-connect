@@ -448,4 +448,36 @@ class FirebaseAppRepository implements AppRepository {
     list.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return list;
   }
+
+  @override
+  Future<bool> myDirectoryOptIn() async => (await _db.collection('member_directory').doc(_uid).get()).exists;
+
+  @override
+  Future<void> setDirectoryOptIn(bool visible) async {
+    final ref = _db.collection('member_directory').doc(_uid);
+    if (!visible) {
+      await ref.delete();
+      return;
+    }
+    final profile = await _profileOf(_auth.currentUser!);
+    await ref.set({
+      'displayName': profile.name,
+      'role': profile.role.wireName,
+      'rank': profile.role.rank,
+      'clubId': await _clubId(),
+    });
+  }
+
+  @override
+  Future<List<DirectoryEntry>> directory() async {
+    final s = await _db.collection('member_directory').where('clubId', isEqualTo: await _clubId()).limit(300).get();
+    return [
+      for (final d in s.docs)
+        DirectoryEntry(
+          userId: d.id,
+          name: '${d.data()['displayName'] ?? ''}',
+          role: AppRole.fromWire(d.data()['role'] as String?),
+        ),
+    ];
+  }
 }
